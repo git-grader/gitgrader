@@ -2,7 +2,7 @@
 
 This image runs zero-dependency Python assignments on Python 3.14. It pins the
 official multi-architecture `python:3.14-slim-bookworm` OCI index at
-`sha256:3fe1a0b6c2d6b2ebb572906cdabeca75aeb558c0c17db5ffefbcf8094871c32b`.
+`sha256:e60ad028afdcdd14772a3d46decf0eaf616720f9102aeb4397a2045ff6718c3d`.
 
 JVM assignments are covered by the sibling `java-25` runtime; the Node majors
 live in `node-22`, `node-24` and `node-26`. `pytest` 8.4.2 with `pytest-tap`
