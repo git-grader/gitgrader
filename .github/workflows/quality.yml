@@ -92,7 +92,7 @@ jobs:
             echo "::error::NVD_API_KEY is not configured, so the dependency check cannot run."
             exit 1
           fi
-          ./mvnw -B -Psecurity verify -DskipTests -DskipQuality=true -DskipFrontend=true
+          ./mvnw -B -Psecurity verify -DskipTests -DskipITs=true -DskipQuality=true -DskipFrontend=true -Djacoco.skip=true
       # Saving on failure is the point: the job fails when it finds something and the
       # feed it just downloaded is still good. Cancellation is the exception, because it
       # stops the download wherever it happens to be and can leave the H2 database
