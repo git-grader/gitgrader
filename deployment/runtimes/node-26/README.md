@@ -2,7 +2,7 @@
 
 This image runs zero-dependency Node ESM assignments on Node 26. It pins the
 official multi-architecture `node:26-bookworm-slim` OCI index at
-`sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1`.
+`sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9`.
 
 Sibling runtimes cover the other supported majors: `node-22` and `node-24`.
 Jasmine `7.0.0` is installed globally in the image for both student-visible
