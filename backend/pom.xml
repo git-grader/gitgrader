@@ -942,6 +942,13 @@
             <env>
               <BP_JVM_VERSION>${java.version}</BP_JVM_VERSION>
               <BPE_DEFAULT_TZ>UTC</BPE_DEFAULT_TZ>
+              <!-- Spring Boot 4.2 moved EnvironmentPostProcessor out of
+                   org.springframework.boot.env. The Spring Cloud Bindings
+                   library contributed by Paketo still hard-codes the old
+                   package in META-INF/spring.factories, so its
+                   EnvironmentPostProcessor cannot be instantiated. We do not
+                   use CNB bindings; keep the jar off the classpath. -->
+              <BP_SPRING_CLOUD_BINDINGS_DISABLED>true</BP_SPRING_CLOUD_BINDINGS_DISABLED>
             </env>
           </image>
           <excludes>
