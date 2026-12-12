@@ -2,7 +2,7 @@
 
 This image runs Java assignments compiled and executed on a Temurin 25 JDK. It
 pins the official multi-architecture `eclipse-temurin:25-jdk-noble` OCI index
-at `sha256:4ddc1a8bdaf283421df5487411aff10b797ccf1e06a339041005114c8f489b5c`.
+at `sha256:e1a6ad3d4280bd8c0e501c240b51c85534caf2322a2ae9156fc64ed263f3892f`.
 
 The Python majors live under `python-*` and the Node majors under `node-*`.
 `junit-platform-console-standalone` 6.1.3 (JUnit 5 / Jupiter, verified by
