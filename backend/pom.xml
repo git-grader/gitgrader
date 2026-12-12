@@ -46,7 +46,7 @@
     <!-- Build tooling versions. -->
     <frontend-maven-plugin.version>2.0.2</frontend-maven-plugin.version>
     <frontend.directory>${project.basedir}/../frontend</frontend.directory>
-    <git-commit-id-maven-plugin.version>10.0.1</git-commit-id-maven-plugin.version>
+    <git-commit-id-maven-plugin.version>10.0.2</git-commit-id-maven-plugin.version>
 
     <!-- Ahead of docker-java 3.7.1, which still resolves 33.4.8-jre. CVE-2026-102554
          (high) is an unthrottled memory allocation during deserialization; the image
