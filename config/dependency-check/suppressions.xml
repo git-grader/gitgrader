@@ -44,6 +44,26 @@
 		<cpe>cpe:/a:docker:docker</cpe>
 	</suppress>
 
+	<suppress until="2027-06-01Z">
+		<notes><![CDATA[
+			Not reachable through Swagger UI. CVE-2026-144292 affects DOMPurify before
+			3.5.0 only when sanitize() runs with SAFE_FOR_TEMPLATES. The DOMPurify
+			3.4.17 copy bundled in the org.webjars:swagger-ui 5.36.0 webjar
+			(swagger-ui-bundle.js and swagger-ui-es-bundle.js) is called exactly once,
+			with {ADD_ATTR, FORBID_TAGS, ALLOW_DATA_ATTR, FORBID_ATTR}:
+			SAFE_FOR_TEMPLATES is never set, so the vulnerable mode is never enabled.
+			5.36.0 is the newest swagger-ui release, so there is no webjar carrying
+			DOMPurify 3.5.0 to move onto yet.
+
+			Decided by the maintainer (patbaumgartner) on 2026-12-13 after checking the
+			single sanitize() call site in the shipped bundle. Remove this entry as soon
+			as swagger-ui ships DOMPurify 3.5.0 or newer and backend/pom.xml moves onto
+			it, following the same rule as the removed CVE-2026-66299 entry below.
+		]]></notes>
+		<packageUrl regex="true">^pkg:javascript/DOMPurify@3\.4\.17$</packageUrl>
+		<cve>CVE-2026-144292</cve>
+	</suppress>
+
 	<!--
 		CVE-2026-66299 used to be suppressed here: an unbounded buffer in the WebSocket
 		chat example, which tomcat-embed-core does not ship, in a version that had no fix
