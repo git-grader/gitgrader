@@ -141,7 +141,7 @@
     <!-- Dependency versions not managed by the Spring Boot BOM. -->
     <spring-modulith.version>2.2.0</spring-modulith.version>
     <springdoc.version>3.3.0</springdoc.version>
-    <sshd.version>2.20.1</sshd.version>
+    <sshd.version>2.21.0</sshd.version>
     <!--
       Ahead of springdoc, whose 3.1.x manages the webjar at 5.32.14. That ships
       the swagger-ui-bundle.js that embeds DOMPurify 3.4.13, which the dependency
