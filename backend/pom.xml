@@ -37,7 +37,7 @@
     <config.directory>${project.basedir}/../config</config.directory>
     <cpd.skip>${skipQuality}</cpd.skip>
     <cyclonedx-maven-plugin.version>2.9.3</cyclonedx-maven-plugin.version>
-    <dependency-check-maven.version>13.0.0</dependency-check-maven.version>
+    <dependency-check-maven.version>13.1.0</dependency-check-maven.version>
     <docker-java.version>3.7.1</docker-java.version>
     <findsecbugs.version>1.14.0</findsecbugs.version>
     <forbiddenapis.skip>${skipQuality}</forbiddenapis.skip>
