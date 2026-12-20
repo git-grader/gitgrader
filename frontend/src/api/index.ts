@@ -786,7 +786,7 @@ export const RuntimeDefinitionSchema = z.object({
     .string()
     .min(1, "Required")
     .refine((val) => val !== "latest", {
-      message: "tag 'latest' is not reproducible",
+      error: "tag 'latest' is not reproducible",
     }),
   imageDigest: z
     .string()
