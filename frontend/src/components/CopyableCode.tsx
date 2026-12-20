@@ -53,7 +53,7 @@ export function CopyableCode({ text }: { text: string }) {
       {/* The announcement lives in its own region rather than on the button. A live
           region that is also the focused control is announced inconsistently, and here
           it is the only confirmation that the text was copied at all. */}
-      <Box component="span" role="status" sx={{ position: 'absolute', width: '1px', height: '1px', padding: 0, margin: '-1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: 0 }}>
+      <Box component="span" role="status" sx={{ position: 'absolute', width: '1px', height: '1px', padding: 0, margin: '-1px', overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap', border: 0 }}>
         {outcome === 'copied' ? 'Copied to the clipboard.' : outcome === 'failed' ? 'The text could not be copied. Select it and copy it by hand.' : ''}
       </Box>
     </Box>
