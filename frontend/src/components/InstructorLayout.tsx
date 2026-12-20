@@ -218,11 +218,11 @@ export function InstructorLayout() {
           width: '1px',
           height: '1px',
           overflow: 'hidden',
-          clip: 'rect(0 0 0 0)',
+          clipPath: 'inset(50%)',
           whiteSpace: 'nowrap',
           zIndex: (t) => t.zIndex.tooltip + 1,
           '&:focus': {
-            clip: 'auto',
+            clipPath: 'none',
             width: 'auto',
             height: 'auto',
             overflow: 'visible',

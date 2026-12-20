@@ -37,7 +37,7 @@
     <config.directory>${project.basedir}/../config</config.directory>
     <cpd.skip>${skipQuality}</cpd.skip>
     <cyclonedx-maven-plugin.version>2.9.3</cyclonedx-maven-plugin.version>
-    <dependency-check-maven.version>13.0.0</dependency-check-maven.version>
+    <dependency-check-maven.version>13.1.0</dependency-check-maven.version>
     <docker-java.version>3.7.1</docker-java.version>
     <findsecbugs.version>1.14.0</findsecbugs.version>
     <forbiddenapis.skip>${skipQuality}</forbiddenapis.skip>
@@ -140,7 +140,7 @@
 
     <!-- Dependency versions not managed by the Spring Boot BOM. -->
     <spring-modulith.version>2.2.0</spring-modulith.version>
-    <springdoc.version>3.2.1</springdoc.version>
+    <springdoc.version>3.3.0</springdoc.version>
     <sshd.version>2.20.1</sshd.version>
     <!--
       Ahead of springdoc, whose 3.1.x manages the webjar at 5.32.14. That ships
