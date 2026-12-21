@@ -37,6 +37,16 @@ import org.gitgrader.grading.GradingExecutionRequest;
  * Everything the sandbox is hardened with - no network, dropped capabilities, a read-only
  * root, the unprivileged user - is not in the request at all. It comes from the runner's
  * own configuration, so there is nothing there for a caller to turn off.
+ *
+ * <p>
+ * What the caller does decide: the runtime image digest, the install and test commands,
+ * and the environment the run receives. Those are composed by the web tier from the
+ * operator's own runtime definitions, and a caller holding the shared secret may name any
+ * digest-pinned image and any commands for it to run. The containment for those is not
+ * this guard but the sandbox they execute in - unprivileged, networkless, ephemeral - and
+ * the fact that the secret is only held by the web tier and the runner. Narrowing the
+ * commands further would mean the runner parsing test-runner conventions it does not own;
+ * the boundary is drawn at "one sandboxed run, nothing else".
  */
 class RunnerRequestGuard {
 
