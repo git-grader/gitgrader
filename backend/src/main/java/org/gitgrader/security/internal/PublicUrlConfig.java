@@ -48,7 +48,14 @@ public class PublicUrlConfig {
 	}
 
 	/**
-	 * Guard bean that stops a production instance handing out result links over HTTP.
+	 * Guard bean that stops an instance handing out result links over HTTP.
+	 *
+	 * <p>
+	 * The allow-list shape is the one {@link LdapSecurityConfig.LdapTransportGuard} uses,
+	 * for the reason it gives: refusing only under the profile named "production" let a
+	 * jar started with no profile, or with one called "prod", publish bearer tokens in
+	 * the clear. Plain HTTP is accepted only on loopback - the demo - or where a dev or
+	 * test profile says so explicitly.
 	 */
 	public static class PublicUrlGuard implements InitializingBean {
 
@@ -64,11 +71,12 @@ public class PublicUrlConfig {
 		@Override
 		public void afterPropertiesSet() {
 			URI url = this.properties.publicUrl();
-			if (!this.environment.acceptsProfiles(Profiles.of("production")) || isSafe(url)) {
+			if (isSafe(url) || this.environment.acceptsProfiles(Profiles.of("dev", "test"))) {
 				return;
 			}
-			throw new IllegalStateException("app.public-url must be an https:// URL under the production profile, "
-					+ "but it is " + url + ". Every result link carries the token that reads a student's marks.");
+			throw new IllegalStateException("app.public-url must be an https:// URL unless the instance runs under "
+					+ "the dev or test profile, but it is " + url + ". Every result link carries the token that "
+					+ "reads a student's marks.");
 		}
 
 		private static boolean isSafe(URI url) {

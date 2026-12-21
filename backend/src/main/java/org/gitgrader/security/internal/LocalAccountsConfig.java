@@ -57,7 +57,16 @@ public class LocalAccountsConfig {
 	}
 
 	/**
-	 * Guard bean that prevents starting in production with local accounts enabled.
+	 * Guard bean that allows local accounts only where a development or test profile says
+	 * so explicitly.
+	 *
+	 * <p>
+	 * Keying the refusal to the profile named "production" was not enough, for the reason
+	 * {@link LdapSecurityConfig.LdapTransportGuard} already gives: a jar started with no
+	 * profile at all, or with one called "prod", is just as exposed - these are in-memory
+	 * logins with plain-text passwords - and was allowed through. The check is now an
+	 * allow-list: enabled accounts must find a dev or test profile waiting, and every
+	 * other start refuses.
 	 */
 	public static class LocalAccountsGuard implements InitializingBean {
 
@@ -73,8 +82,11 @@ public class LocalAccountsConfig {
 		@Override
 		public void afterPropertiesSet() {
 			if (this.properties.localAccounts().enabled()
-					&& this.environment.acceptsProfiles(Profiles.of("production"))) {
-				throw new IllegalStateException("Local accounts must not be enabled under the production profile");
+					&& !this.environment.acceptsProfiles(Profiles.of("dev", "test"))) {
+				throw new IllegalStateException("Local accounts may only be enabled under the dev or test profile. "
+						+ "They are in-memory logins with plain-text passwords, and an instance started with no "
+						+ "profile, or with one named differently, is just as exposed as one started with the "
+						+ "production profile.");
 			}
 		}
 
