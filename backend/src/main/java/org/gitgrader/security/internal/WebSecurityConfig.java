@@ -43,6 +43,19 @@ public class WebSecurityConfig {
 	/** Where Spring Security's form login posts; the rate limit is applied to it. */
 	private static final String LOGIN_PROCESSING_URL = "/login";
 
+	/**
+	 * One year, the framework's own default, stated because the rest of this class is
+	 * explicit about every header it sends.
+	 *
+	 * <p>
+	 * The subdomain and preload extensions are deliberately left off on every chain: this
+	 * is a self-hostable application on a host whose neighbours the operator does not
+	 * control, and pinning sibling subdomains - or the public preload list - is a
+	 * decision for the domain's owner, not a default this package should make. The header
+	 * itself is only ever sent on secure requests, so the plain-HTTP demo is unaffected.
+	 */
+	private static final long HSTS_MAX_AGE_SECONDS = 31_536_000L;
+
 	private final SecurityProperties properties;
 
 	private final RateLimiter rateLimiter;
@@ -123,6 +136,8 @@ public class WebSecurityConfig {
 				}) // nosniff
 				.referrerPolicy((referrer) -> referrer.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
 				.frameOptions((frame) -> frame.deny())
+				.httpStrictTransportSecurity(
+						(hsts) -> hsts.includeSubDomains(false).preload(false).maxAgeInSeconds(HSTS_MAX_AGE_SECONDS))
 				.addHeaderWriter(new org.springframework.security.web.header.writers.StaticHeadersWriter("X-Robots-Tag",
 						"noindex, nofollow")));
 		return http.build();
@@ -150,7 +165,9 @@ public class WebSecurityConfig {
 				.contentTypeOptions((contentType) -> {
 				})
 				.referrerPolicy((referrer) -> referrer.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
-				.frameOptions((frame) -> frame.deny()));
+				.frameOptions((frame) -> frame.deny())
+				.httpStrictTransportSecurity(
+						(hsts) -> hsts.includeSubDomains(false).preload(false).maxAgeInSeconds(HSTS_MAX_AGE_SECONDS)));
 		return http.build();
 	}
 
@@ -172,7 +189,9 @@ public class WebSecurityConfig {
 				.contentTypeOptions((contentType) -> {
 				}) // Defaults to nosniff
 				.referrerPolicy((referrer) -> referrer.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
-				.frameOptions((frame) -> frame.deny()));
+				.frameOptions((frame) -> frame.deny())
+				.httpStrictTransportSecurity(
+						(hsts) -> hsts.includeSubDomains(false).preload(false).maxAgeInSeconds(HSTS_MAX_AGE_SECONDS)));
 		return http.build();
 	}
 
@@ -193,11 +212,19 @@ public class WebSecurityConfig {
 
 		http.securityMatcher("/actuator/**").authorizeHttpRequests((authz) -> authz.anyRequest().hasRole("ADMIN"));
 		spaCsrf(http).httpBasic((basic) -> basic.authenticationEntryPoint(challenge))
+			// Basic auth is a second credential entry point next to the form login, so it
+			// gets the same per-address attempt limit: without it, password guessing
+			// against the actuator paths bypassed the login rate limit entirely. Placed
+			// before the filter that authenticates, so a refused flood never reaches the
+			// directory.
+			.addFilterBefore(new ActuatorAuthRateLimitFilter(this.rateLimiter), BasicAuthenticationFilter.class)
 			// Named explicitly, or an unauthenticated scrape is answered with a redirect
 			// to the sign-in page: Prometheus follows it, stores an HTML page as the
 			// metrics response, and never learns that credentials were wanted.
 			.exceptionHandling((exceptions) -> exceptions.authenticationEntryPoint(challenge))
-			.sessionManagement((session) -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
+			.sessionManagement((session) -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+			.headers((headers) -> headers.httpStrictTransportSecurity(
+					(hsts) -> hsts.includeSubDomains(false).preload(false).maxAgeInSeconds(HSTS_MAX_AGE_SECONDS)));
 
 		return http.build();
 	}
@@ -224,7 +251,9 @@ public class WebSecurityConfig {
 			.contentTypeOptions((contentType) -> {
 			})
 			.referrerPolicy((referrer) -> referrer.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
-			.frameOptions((frame) -> frame.deny()));
+			.frameOptions((frame) -> frame.deny())
+			.httpStrictTransportSecurity(
+					(hsts) -> hsts.includeSubDomains(false).preload(false).maxAgeInSeconds(HSTS_MAX_AGE_SECONDS)));
 
 		return http.build();
 	}
