@@ -364,31 +364,26 @@ class SchemaMigrationIT {
 		}
 
 		@Test
-		@DisplayName("permits only one live extension per student and assignment")
+		@DisplayName("permits only one live extension per student")
 		void allowsOnlyOneLiveExtension() throws SQLException {
-			UUID courseId = UUID.randomUUID();
-			insertCourse("ext-course", courseId);
-			UUID assignmentId = UUID.randomUUID();
-			execute("""
-					INSERT INTO assignments (id, course_id, assignment_key, title, status,
-						max_points, test_count, pass_threshold, created_at, updated_at)
-					VALUES ('%s', '%s', 'ext-01', 'Ext', 'DRAFT', 100, 10, 100, now(), now())
-					""".formatted(assignmentId, courseId));
 			UUID studentId = insertStudent("s-ext");
-			insertExtension(assignmentId, studentId, null);
+			insertExtension(studentId);
 
-			assertThatExceptionOfType(SQLException.class)
-				.isThrownBy(() -> insertExtension(assignmentId, studentId, null))
-				.withMessageContaining("deadline_extensions_active_key");
+			assertThatExceptionOfType(SQLException.class).isThrownBy(() -> insertExtension(studentId))
+				.withMessageContaining("deadline_extensions_active_student_key");
+
+			// V16 scopes the guarantee to the student, so a second student must still
+			// be able to hold a live extension of their own.
+			insertExtension(insertStudent("s-ext-other"));
 
 			// Revoking the first one must free the slot, otherwise an instructor could
 			// never correct a mistaken extension.
-			execute("UPDATE deadline_extensions SET revoked_at = now() WHERE assignment_id = '%s'"
-				.formatted(assignmentId));
-			insertExtension(assignmentId, studentId, null);
+			execute("UPDATE deadline_extensions SET revoked_at = now() WHERE student_id = '%s'".formatted(studentId));
+			insertExtension(studentId);
 
-			assertThat(querySingle("SELECT count(*)::text FROM deadline_extensions WHERE assignment_id = '%s'"
-				.formatted(assignmentId))).isEqualTo("2");
+			assertThat(querySingle(
+					"SELECT count(*)::text FROM deadline_extensions WHERE student_id = '%s'".formatted(studentId)))
+				.isEqualTo("2");
 		}
 
 		@Test
@@ -525,12 +520,12 @@ class SchemaMigrationIT {
 				""".formatted(UUID.randomUUID(), studentId, fingerprint));
 	}
 
-	private void insertExtension(UUID assignmentId, UUID studentId, String ignored) throws SQLException {
+	private void insertExtension(UUID studentId) throws SQLException {
 		execute("""
-				INSERT INTO deadline_extensions (id, assignment_id, student_id, extended_due_at,
+				INSERT INTO deadline_extensions (id, student_id, extended_due_at,
 					reason, granted_by, granted_at, created_at)
-				VALUES ('%s', '%s', '%s', now(), 'documented reason', 'instructor', now(), now())
-				""".formatted(UUID.randomUUID(), assignmentId, studentId));
+				VALUES ('%s', '%s', now(), 'documented reason', 'instructor', now(), now())
+				""".formatted(UUID.randomUUID(), studentId));
 	}
 
 	private void insertOverviewToken(UUID studentId, String tokenValue, String status) throws SQLException {

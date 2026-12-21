@@ -1,10 +1,10 @@
 // Copyright the GitGrader contributors.
 // SPDX-License-Identifier: Apache-2.0
 
-import { expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import userEvent from '@testing-library/user-event';
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { Route, Routes } from 'react-router';
 import { AssignmentDetailPage } from '../src/pages/AssignmentDetailPage';
 import { expectNoAxeViolations, problem, renderWithProviders, server } from './harness';
@@ -68,35 +68,9 @@ export const COURSE = {
   registrationOpensAt: null, registrationClosesAt: null, registrationEnabled: true
 };
 
-function extension(overrides: Record<string, unknown> = {}) {
-  return {
-    id: 'ext1',
-    assignmentId: 'a1',
-    studentId: 'st1',
-    extendedDueAt: '2026-03-20T17:00:00.000Z',
-    reason: 'Illness',
-    grantedBy: 'instructor-1',
-    grantedAt: '2026-03-02T09:00:00Z',
-    revokedAt: null,
-    revokedBy: null,
-    createdAt: '2026-03-02T09:00:00Z',
-    ...overrides
-  };
-}
-
-/**
- * `window.confirm` has no implementation in jsdom, so the revoke path needs it stubbed.
- * Kept local to the tests that revoke rather than stubbed globally, because a global stub
- * would silently answer "yes" for any code path added later.
- */
-function stubConfirm(answer: boolean) {
-  return vi.spyOn(window, 'confirm').mockReturnValue(answer);
-}
-
-function stubCommon(assignment: Record<string, unknown> = DRAFT, extensions: Record<string, unknown>[] = []) {
+function stubCommon(assignment: Record<string, unknown> = DRAFT) {
   server.use(
     http.get('/api/v1/assignments/:id', () => HttpResponse.json(assignment)),
-    http.get('/api/v1/assignments/:id/extensions', () => HttpResponse.json(extensions)),
     http.get('/api/v1/courses/:id', () => HttpResponse.json(COURSE)),
     http.get('/api/v1/materials/published', () => HttpResponse.json(MATERIALS)),
     http.get('/api/v1/runtimes', () => HttpResponse.json(RUNTIMES))
@@ -273,88 +247,6 @@ it('locks the configuration of an already published assignment', async () => {
   expect(screen.getByRole('button', { name: 'Published' })).toBeDisabled();
 });
 
-it('grants a deadline extension and clears the form afterwards', async () => {
-  let granted: Record<string, unknown> | undefined;
-  stubCommon();
-  server.use(
-    http.post('/api/v1/assignments/:id/extensions', async ({ request }) => {
-      granted = (await request.json()) as Record<string, unknown>;
-      return HttpResponse.json(extension({ extendedDueAt: '2026-03-20T17:00:00.000Z' }), { status: 201 });
-    }),
-    // The mutation invalidates the list, so the row has to come back from the refetch -
-    // otherwise the assertion would pass against a table that had simply been emptied.
-    http.get('/api/v1/assignments/:id/extensions', () =>
-      HttpResponse.json([extension({ extendedDueAt: '2026-03-20T17:00:00.000Z' })])
-    )
-  );
-  const user = userEvent.setup();
-  renderPage();
-
-  await screen.findByRole('heading', { name: 'Deadline Extensions' });
-  await user.type(screen.getByRole('textbox', { name: 'Student ID' }), 'st1');
-  await user.type(screen.getByLabelText(/^Extended Due At/), '2026-03-20T18:00');
-  await user.type(screen.getByRole('textbox', { name: 'Reason' }), 'Illness');
-  await user.click(screen.getByRole('button', { name: 'Grant extension' }));
-
-  expect(await screen.findByText('Illness')).toBeInTheDocument();
-  expect(granted?.studentId).toBe('st1');
-  expect(screen.getByRole('textbox', { name: 'Student ID' })).toHaveValue('');
-  expect(screen.getByRole('textbox', { name: 'Reason' })).toHaveValue('');
-});
-
-/**
- * Revoking is the one irreversible action on the page, so it asks first. A declined
- * confirm must leave the extension in place: the guard being tested is the caller's
- * decision, not the presence of the dialog.
- */
-it('keeps an extension when the confirmation is declined', async () => {
-  let revokes = 0;
-  stubCommon(DRAFT, [extension()]);
-  server.use(
-    http.delete('/api/v1/assignments/:id/extensions/:extensionId', () => {
-      revokes++;
-      return new HttpResponse(null, { status: 204 });
-    })
-  );
-  stubConfirm(false);
-  const user = userEvent.setup();
-  renderPage();
-
-  await user.click(await screen.findByRole('button', { name: 'Revoke' }));
-  expect(revokes).toBe(0);
-  expect(screen.getByRole('button', { name: 'Revoke' })).toBeInTheDocument();
-});
-
-it('revokes an extension once the confirmation is accepted', async () => {
-  let revokedId: string | undefined;
-  stubCommon(DRAFT, [extension()]);
-  server.use(
-    http.delete('/api/v1/assignments/:id/extensions/:extensionId', ({ params }) => {
-      revokedId = params.extensionId as string;
-      return new HttpResponse(null, { status: 204 });
-    })
-  );
-  stubConfirm(true);
-  const user = userEvent.setup();
-  renderPage();
-
-  await user.click(await screen.findByRole('button', { name: 'Revoke' }));
-  await waitFor(() => expect(revokedId).toBe('ext1'));
-});
-
-it('reports a failed extension load without hiding the grant form', async () => {
-  stubCommon();
-  server.use(
-    http.get('/api/v1/assignments/:id/extensions', () =>
-      problem(500, { title: 'Internal Server Error', detail: 'Extension table missing' })
-    )
-  );
-  renderPage();
-
-  expect(await screen.findByText('The extensions could not be loaded.')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Grant extension' })).toBeInTheDocument();
-});
-
 /**
  * The clone URL is built from the course key and the deployment's SSH endpoint, both
  * of which come from the server: the page must show the pattern with the student
@@ -369,9 +261,8 @@ it('shows the student repository clone URL pattern', async () => {
 });
 
 it('has no a11y violations', async () => {
-  stubCommon(DRAFT, [extension({ revokedAt: '2026-03-03T10:00:00Z' })]);
+  stubCommon(DRAFT);
   const { container } = renderPage();
-  await screen.findByRole('heading', { name: 'Deadline Extensions' });
-  await waitFor(() => expect(within(container).getByText('Illness')).toBeInTheDocument());
+  await screen.findByRole('heading', { name: 'Student repositories' });
   await expectNoAxeViolations(container);
 });

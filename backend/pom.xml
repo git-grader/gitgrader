@@ -936,12 +936,14 @@
             <!-- Not `latest`. On 2026-10-23 Paketo moved the `latest` tag of
                  this builder to an arm64-only manifest, so every amd64 host
                  pulled it and the lifecycle died with "exec format error".
-                 Versioned tags are still multi-arch; this digest is 0.0.236's
-                 index, which lets each host pick its own architecture. 0.0.236
-                 carries run image ubuntu-noble-run-tiny:0.0.172 with glibc
-                 2.39-0ubuntu8.13, which fixes CVE-2026-136270 flagged on the
-                 previous 0.0.211 run image (libc6 2.39-0ubuntu8.9). -->
-            <builder>paketobuildpacks/builder-noble-java-tiny:0.0.236@sha256:e6e8b00e792ffcdefbf87cb205de4ed8b838a5d3f68bcac000b5dd3d0d686cb7</builder>
+                 Versioned tags are still multi-arch; this digest is 0.0.245's
+                 index, which lets each host pick its own architecture. The
+                 previous 0.0.236 pin carried a ca-certificates helper with
+                 HIGH Go CVEs (CVE-2026-97044, -97048, -97049, -97050, -97053);
+                 the Container image workflow's Trivy gate must pass here.
+                 0.0.236 had itself replaced 0.0.211 for the glibc fix
+                 CVE-2026-136270. -->
+            <builder>paketobuildpacks/builder-noble-java-tiny:0.0.245@sha256:04d4b4b09165191e456a0ee6f5388a75dc9474126da5cfab0224186098159ed5</builder>
             <env>
               <BP_JVM_VERSION>${java.version}</BP_JVM_VERSION>
               <BPE_DEFAULT_TZ>UTC</BPE_DEFAULT_TZ>

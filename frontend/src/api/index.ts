@@ -544,7 +544,6 @@ const RegradeAcceptedSchema = z.object({ gradingRunId: z.string() });
 
 export const DeadlineExtensionSchema = z.object({
   id: z.string(),
-  assignmentId: z.string(),
   studentId: z.string(),
   extendedDueAt: z.string(),
   reason: z.string(),
@@ -556,7 +555,6 @@ export const DeadlineExtensionSchema = z.object({
 });
 export type DeadlineExtension = z.infer<typeof DeadlineExtensionSchema>;
 export const DeadlineExtensionRequestSchema = z.object({
-  studentId: z.string().min(1, "Student is required"),
   extendedDueAt: z.string().min(1, "Extended due date is required"),
   reason: z.string().min(1, "Reason is required"),
 });
@@ -970,20 +968,17 @@ export const api = {
       undefined,
       AssignmentSchema,
     ),
-  getAssignmentExtensions: (id: string) =>
-    readJson(
-      `/api/v1/assignments/${id}/extensions`,
-      z.array(DeadlineExtensionSchema),
-    ),
-  grantAssignmentExtension: (id: string, req: DeadlineExtensionRequest) =>
+  getStudentExtensions: (id: string) =>
+    readJson(`/api/v1/students/${encodeURIComponent(id)}/extensions`, z.array(DeadlineExtensionSchema)),
+  grantStudentExtension: (id: string, req: DeadlineExtensionRequest) =>
     sendJson(
       "POST",
-      `/api/v1/assignments/${id}/extensions`,
+      `/api/v1/students/${encodeURIComponent(id)}/extensions`,
       req,
       DeadlineExtensionSchema,
     ),
-  revokeAssignmentExtension: (id: string, extensionId: string) =>
-    fetchApi(`/api/v1/assignments/${id}/extensions/${extensionId}`, {
+  revokeStudentExtension: (id: string, extensionId: string) =>
+    fetchApi(`/api/v1/students/${encodeURIComponent(id)}/extensions/${encodeURIComponent(extensionId)}`, {
       method: "DELETE",
     }).then(() => undefined),
 

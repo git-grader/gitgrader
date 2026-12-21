@@ -25,7 +25,6 @@ import org.jspecify.annotations.Nullable;
  * A student's deadline extension and its soft-revocation history.
  *
  * @param id extension identifier
- * @param assignmentId assignment identifier
  * @param studentId student identifier
  * @param extendedDueAt replacement due instant
  * @param reason instructor reason
@@ -35,7 +34,6 @@ import org.jspecify.annotations.Nullable;
  * @param revokedBy revoking instructor
  * @param createdAt creation timestamp
  */
-public record DeadlineExtensionView(UUID id, UUID assignmentId, UUID studentId, Instant extendedDueAt, String reason,
-		String grantedBy, Instant grantedAt, @Nullable Instant revokedAt, @Nullable String revokedBy,
-		Instant createdAt) {
+public record DeadlineExtensionView(UUID id, UUID studentId, Instant extendedDueAt, String reason, String grantedBy,
+		Instant grantedAt, @Nullable Instant revokedAt, @Nullable String revokedBy, Instant createdAt) {
 }

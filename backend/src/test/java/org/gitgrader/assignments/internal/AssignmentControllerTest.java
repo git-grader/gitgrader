@@ -32,7 +32,6 @@ import org.gitgrader.assignments.AssignmentCatalog;
 import org.gitgrader.assignments.AssignmentDefinition;
 import org.gitgrader.assignments.AssignmentStatus;
 import org.gitgrader.assignments.domain.Assignment;
-import org.gitgrader.assignments.domain.DeadlineExtension;
 import org.gitgrader.assignments.web.AssignmentController;
 import org.gitgrader.assignments.web.AssignmentExceptionHandler;
 import org.gitgrader.identity.ActorProvider;
@@ -214,32 +213,6 @@ class AssignmentControllerTest {
 		mockMvc.perform(post("/api/v1/assignments/{id}/publish", assignmentId))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.status").value("OPEN"));
-	}
-
-	@Test
-	@DisplayName("lists granted extensions rather than reporting none")
-	void grantedExtensionsAreListedRatherThanReportedAsNone() throws Exception {
-		UUID courseId = UUID.randomUUID();
-		Assignment assignment = assignment(courseId, "assignment-1", AssignmentStatus.OPEN);
-		UUID assignmentId = assignment.toView().id();
-		AssignmentRepository assignments = mock(AssignmentRepository.class);
-		DeadlineExtensionRepository extensions = mock(DeadlineExtensionRepository.class);
-		when(assignments.findById(assignmentId)).thenReturn(Optional.of(assignment));
-		when(extensions.findByAssignmentIdOrderByGrantedAtDesc(assignmentId))
-			.thenReturn(List.of(new DeadlineExtension(assignmentId, UUID.randomUUID(), DUE.plusSeconds(3600),
-					"hospital appointment", "instructor", CLOCK)));
-
-		mockMvc(assignments, extensions).perform(get("/api/v1/assignments/{id}/extensions", assignmentId))
-			.andExpect(status().isOk())
-			.andExpect(jsonPath("$.length()").value(1))
-			.andExpect(jsonPath("$[0].reason").value("hospital appointment"));
-	}
-
-	@Test
-	@DisplayName("reports an unknown assignment as not found when listing extensions")
-	void listingExtensionsOfUnknownAssignmentReturns404() throws Exception {
-		mockMvc().perform(get("/api/v1/assignments/{id}/extensions", UUID.randomUUID()))
-			.andExpect(status().isNotFound());
 	}
 
 	private static MockMvc mockMvc(Assignment assignment) {

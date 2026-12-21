@@ -38,8 +38,6 @@ export const queryKeys = {
     list: (courseId: string, status = "") =>
       ["assignments", "list", courseId, status] as const,
     detail: (id: string) => ["assignments", "detail", id] as const,
-    extensions: (id: string) =>
-      ["assignments", "detail", id, "extensions"] as const,
   },
 
   submissions: {
@@ -68,6 +66,7 @@ export const queryKeys = {
       ["students", "list", query, status] as const,
     detail: (id: string) => ["students", "detail", id] as const,
     keys: (id: string) => ["students", "detail", id, "keys"] as const,
+    extensions: (id: string) => ["students", "detail", id, "extensions"] as const,
   },
 
   templates: {

@@ -45,11 +45,11 @@ public interface AssignmentCatalog {
 	List<AssignmentView> findAll();
 
 	/**
-	 * Lists every extension granted on an assignment, newest first.
-	 * @param assignmentId assignment identifier
+	 * Lists every extension granted to a student, newest first.
+	 * @param studentId student identifier
 	 * @return granted extensions, revoked ones included and marked as such
 	 */
-	List<DeadlineExtensionView> findExtensions(UUID assignmentId);
+	List<DeadlineExtensionView> findExtensionsForStudent(UUID studentId);
 
 	/**
 	 * Returns the student's live extended deadline or the assignment deadline.

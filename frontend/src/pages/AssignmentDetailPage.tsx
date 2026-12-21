@@ -8,7 +8,6 @@ import { api, AssignmentDefinitionSchema } from '../api';
 import { queryKeys } from '../api/queryKeys';
 import { QueryErrorNotice } from '../components/QueryErrorNotice';
 import { AssignmentStatusChip } from '../components/AssignmentStatusChip';
-import { MutationErrorAlert } from '../components/MutationErrorAlert';
 import { SearchableChoice } from '../components/SearchableChoice';
 import { AssignmentReadiness } from '../components/AssignmentReadiness';
 import { DuplicateAssignment } from '../components/DuplicateAssignment';
@@ -19,7 +18,7 @@ import { CopyableCode } from '../components/CopyableCode';
 import { numberInputValue, parseNumberInput } from '../components/numberInput';
 import { fromZonedInputValue, toZonedInputValue } from '../components/localDateTime';
 import type { AssignmentDefinition, AssignmentDetail } from '../api';
-import { Typography, CircularProgress, Button, Paper, Alert, Tooltip, Box, TextField, Table, TableHead, TableRow, TableCell, TableBody, TableContainer } from '@mui/material';
+import { Typography, CircularProgress, Button, Paper, Alert, Tooltip, Box, TextField } from '@mui/material';
 import { useAssignmentMaterials } from '../hooks/useAssignmentMaterials';
 
 type Materials = ReturnType<typeof useAssignmentMaterials>;
@@ -169,29 +168,6 @@ export function AssignmentDetailPage() {
     onSuccess: applyUpdated
   });
 
-  const extensionsQuery = useQuery({
-    queryKey: queryKeys.assignments.extensions(id ?? ''),
-    queryFn: () => api.getAssignmentExtensions(id ?? ''),
-    enabled: !!id
-  });
-  const [extensionForm, setExtensionForm] = useState({ studentId: '', extendedDueAt: '', reason: '' });
-  const grantExtensionMutation = useMutation({
-    mutationFn: () => api.grantAssignmentExtension(id ?? '', {
-      studentId: extensionForm.studentId,
-      extendedDueAt: new Date(extensionForm.extendedDueAt).toISOString(),
-      reason: extensionForm.reason
-    }),
-    onSuccess: () => {
-      setExtensionForm({ studentId: '', extendedDueAt: '', reason: '' });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.assignments.extensions(id ?? '') });
-    }
-  });
-  const revokeExtensionMutation = useMutation({
-    mutationFn: (extensionId: string) => api.revokeAssignmentExtension(id ?? '', extensionId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.assignments.extensions(id ?? '') });
-    }
-  });
 
   if (assignmentLoading || materials.isLoading) {
     return (
@@ -251,7 +227,7 @@ export function AssignmentDetailPage() {
         </>
       } />
 
-      <MutationErrorAlert error={error} />
+      {error ? <Alert severity="error">{error instanceof Error ? error.message : 'The change could not be saved.'}</Alert> : null}
       {!isDraft && <Alert severity="info">Published assignments are immutable. Configuration cannot be changed.</Alert>}
       {updateMutation.isSuccess && <Alert severity="success">Assignment updated successfully.</Alert>}
 
@@ -285,87 +261,6 @@ export function AssignmentDetailPage() {
         </Typography>
       </Paper>
 
-      <Paper sx={{ p: 3, display: 'flex', flexDirection: 'column', gap: 2 }}>
-        <Typography variant="h6" component="h2">Deadline Extensions</Typography>
-        <Typography variant="body2" color="text.secondary">
-          Give an individual student more time without changing the deadline for the class.
-        </Typography>
-        {extensionsQuery.isLoading ? (
-          <CircularProgress aria-label="Loading extensions" />
-        ) : extensionsQuery.isError ? (
-          <QueryErrorNotice message="The extensions could not be loaded." onRetry={() => void extensionsQuery.refetch()} />
-        ) : (extensionsQuery.data ?? []).length === 0 ? (
-          <Typography variant="body2" color="text.secondary">No extensions granted.</Typography>
-        ) : (
-          <TableContainer sx={{ width: '100%', overflowX: 'auto' }}>
-          <Table size="small" sx={{ minWidth: 650 }}>
-            <TableHead>
-              <TableRow>
-                <TableCell>Student</TableCell>
-                <TableCell>Extended due</TableCell>
-                <TableCell>Reason</TableCell>
-                <TableCell>Revoked</TableCell>
-                <TableCell align="right">Actions</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {(extensionsQuery.data ?? []).map((ext) => (
-                <TableRow key={ext.id}>
-                  <TableCell sx={{ overflowWrap: 'anywhere' }}>{ext.studentId}</TableCell>
-                  <TableCell>{new Date(ext.extendedDueAt).toLocaleString()}</TableCell>
-                  <TableCell sx={{ overflowWrap: 'anywhere' }}>{ext.reason}</TableCell>
-                  <TableCell>{ext.revokedAt ? new Date(ext.revokedAt).toLocaleString() : '—'}</TableCell>
-                  <TableCell align="right">
-                    {!ext.revokedAt && (
-                      <Button
-                        size="small"
-                        color="warning"
-                        disabled={revokeExtensionMutation.isPending}
-                        onClick={() => { if (window.confirm('Revoke this extension?')) revokeExtensionMutation.mutate(ext.id); }}
-                      >
-                        Revoke
-                      </Button>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          </TableContainer>
-        )}
-        <MutationErrorAlert error={grantExtensionMutation.error ?? revokeExtensionMutation.error} />
-        <Box component="form" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 2 }} onSubmit={(e) => { e.preventDefault(); grantExtensionMutation.mutate(); }}>
-          <TextField
-            label="Student ID"
-            required
-            value={extensionForm.studentId}
-            onChange={(e) => setExtensionForm({ ...extensionForm, studentId: e.target.value })}
-            disabled={grantExtensionMutation.isPending}
-            sx={{ minWidth: 0 }}
-          />
-          <TextField
-            label="Extended Due At"
-            type="datetime-local"
-            required
-            slotProps={{ inputLabel: { shrink: true } }}
-            value={extensionForm.extendedDueAt}
-            onChange={(e) => setExtensionForm({ ...extensionForm, extendedDueAt: e.target.value })}
-            disabled={grantExtensionMutation.isPending}
-            sx={{ minWidth: 0 }}
-          />
-          <TextField
-            label="Reason"
-            required
-            value={extensionForm.reason}
-            onChange={(e) => setExtensionForm({ ...extensionForm, reason: e.target.value })}
-            disabled={grantExtensionMutation.isPending}
-            sx={{ minWidth: 0 }}
-          />
-          <Button type="submit" variant="outlined" disabled={grantExtensionMutation.isPending}>
-            {grantExtensionMutation.isPending ? 'Granting…' : 'Grant extension'}
-          </Button>
-        </Box>
-      </Paper>
     </Box>
   );
 }

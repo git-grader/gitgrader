@@ -46,31 +46,24 @@ public interface AssignmentAdministration {
 	AssignmentView changeStatus(UUID assignmentId, AssignmentStatus status);
 
 	/**
-	 * Grants one live extension to a student.
-	 * @param assignmentId assignment identifier
+	 * Grants one live extension to a student that applies to all assignments.
 	 * @param studentId student identifier
 	 * @param extendedDueAt replacement due instant
 	 * @param reason non-blank reason
 	 * @param actor granting instructor
 	 * @return granted extension
 	 */
-	DeadlineExtensionView grantExtension(UUID assignmentId, UUID studentId, Instant extendedDueAt, String reason,
-			String actor);
+	DeadlineExtensionView grantExtension(UUID studentId, Instant extendedDueAt, String reason, String actor);
 
 	/**
-	 * Soft-revokes an extension.
-	 *
-	 * <p>
-	 * Scoped to the assignment on purpose: the extension identifier alone is enough to
-	 * revoke an extension granted on some other assignment, and the caller always knows
-	 * which assignment it means.
-	 * @param assignmentId the assignment the extension was granted on
+	 * Soft-revokes a student's extension.
+	 * @param studentId student identifier
 	 * @param extensionId extension identifier
 	 * @param actor revoking instructor
 	 * @return revoked extension
-	 * @throws jakarta.persistence.EntityNotFoundException when that assignment has no
-	 * such extension
+	 * @throws jakarta.persistence.EntityNotFoundException when that student has no such
+	 * extension
 	 */
-	DeadlineExtensionView revokeExtension(UUID assignmentId, UUID extensionId, String actor);
+	DeadlineExtensionView revokeExtension(UUID studentId, UUID extensionId, String actor);
 
 }

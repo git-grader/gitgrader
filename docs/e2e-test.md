@@ -283,7 +283,6 @@ existed.
 | `/api/v1/audit` as an instructor | `403` |
 | `POST /api/v1/runtimes` as an instructor | `403` |
 | revoking a key through another student's URL | `404`, and the key untouched |
-| revoking an extension through another assignment's URL | `404` |
 | `/actuator/metrics` with no credentials | `401` with `WWW-Authenticate: Basic` — a redirect here silently breaks Prometheus |
 | `/actuator/metrics` with admin credentials | `200` |
 | `/api/v1/courses/not-a-uuid` | `400`, carrying no stack trace, class name or SQL |

@@ -44,18 +44,9 @@ import static org.mockito.Mockito.when;
  * Tests for the extension and admission rules in {@link DefaultAssignmentService}.
  *
  * <p>
- * A student's effective deadline is the extension if one is live and the assignment's own
- * otherwise, and revoking frees the single live slot for a fresh grant rather than
- * leaving the student stuck on the old date. Listing an assignment's extensions includes
- * the revoked ones, because an instructor reconciling an old submission needs to see what
- * was withdrawn as well as what stands.
- *
- * <p>
- * Two authority checks are what keep one student's record out of another's. The extension
- * identifier alone used to be enough to revoke anything, so naming any assignment in the
- * URL took away a deadline someone else held; and a draft with no due date is refused on
- * its state, which is reachable whenever a published assignment is taken back to draft
- * while every provisioned repository stays in place.
+ * Extensions are student-wide: one live extension applies to all assignments for that
+ * student. Revoking frees the single live slot for a fresh grant. Listing includes
+ * revoked extensions so the record remains auditable.
  */
 class DefaultAssignmentServiceTest {
 
@@ -76,11 +67,9 @@ class DefaultAssignmentServiceTest {
 		UUID assignmentId = UUID.randomUUID();
 		UUID studentId = UUID.randomUUID();
 		Assignment assignment = assignment();
-		DeadlineExtension extension = new DeadlineExtension(assignmentId, studentId, DUE.plusSeconds(3600), "reason",
-				"actor", CLOCK);
+		DeadlineExtension extension = new DeadlineExtension(studentId, DUE.plusSeconds(3600), "reason", "actor", CLOCK);
 		when(assignments.findById(assignmentId)).thenReturn(Optional.of(assignment));
-		when(extensions.findByAssignmentIdAndStudentIdAndRevokedAtIsNull(assignmentId, studentId))
-			.thenReturn(Optional.of(extension))
+		when(extensions.findByStudentIdAndRevokedAtIsNull(studentId)).thenReturn(Optional.of(extension))
 			.thenReturn(Optional.empty());
 
 		assertThat(service.effectiveDueAt(assignmentId, studentId)).isEqualTo(DUE.plusSeconds(3600));
@@ -88,34 +77,38 @@ class DefaultAssignmentServiceTest {
 	}
 
 	@Test
-	@DisplayName("lists every extension of an assignment, including the revoked ones")
-	void everyExtensionOnAnAssignmentIsListedIncludingRevokedOnes() {
+	@DisplayName("applies the same student extension across assignments")
+	void studentExtensionAppliesAcrossAssignments() {
 		AssignmentRepository assignments = mock(AssignmentRepository.class);
 		DeadlineExtensionRepository extensions = mock(DeadlineExtensionRepository.class);
 		DefaultAssignmentService service = new DefaultAssignmentService(assignments, extensions, CLOCK);
-		UUID assignmentId = UUID.randomUUID();
-		DeadlineExtension live = new DeadlineExtension(assignmentId, UUID.randomUUID(), DUE.plusSeconds(3600), "live",
-				"actor", CLOCK);
-		DeadlineExtension revoked = new DeadlineExtension(assignmentId, UUID.randomUUID(), DUE.plusSeconds(7200),
-				"revoked", "actor", CLOCK);
-		revoked.revoke("actor", CLOCK);
-		when(assignments.findById(assignmentId)).thenReturn(Optional.of(assignment()));
-		when(extensions.findByAssignmentIdOrderByGrantedAtDesc(assignmentId)).thenReturn(List.of(live, revoked));
+		UUID studentId = UUID.randomUUID();
+		UUID assignmentA = UUID.randomUUID();
+		UUID assignmentB = UUID.randomUUID();
+		DeadlineExtension extension = new DeadlineExtension(studentId, DUE.plusSeconds(3600), "medical", "actor",
+				CLOCK);
+		when(assignments.findById(assignmentA)).thenReturn(Optional.of(assignment()));
+		when(assignments.findById(assignmentB)).thenReturn(Optional.of(assignment()));
+		when(extensions.findByStudentIdAndRevokedAtIsNull(studentId)).thenReturn(Optional.of(extension));
 
-		assertThat(service.findExtensions(assignmentId)).extracting(DeadlineExtensionView::reason)
-			.containsExactly("live", "revoked");
+		assertThat(service.effectiveDueAt(assignmentA, studentId)).isEqualTo(DUE.plusSeconds(3600));
+		assertThat(service.effectiveDueAt(assignmentB, studentId)).isEqualTo(DUE.plusSeconds(3600));
 	}
 
 	@Test
-	@DisplayName("refuses to list extensions of an assignment that does not exist")
-	void listingExtensionsOfAnAssignmentThatDoesNotExistIsRefused() {
+	@DisplayName("lists every extension of a student, including the revoked ones")
+	void everyExtensionForStudentIsListedIncludingRevokedOnes() {
 		AssignmentRepository assignments = mock(AssignmentRepository.class);
 		DeadlineExtensionRepository extensions = mock(DeadlineExtensionRepository.class);
 		DefaultAssignmentService service = new DefaultAssignmentService(assignments, extensions, CLOCK);
-		UUID assignmentId = UUID.randomUUID();
-		when(assignments.findById(assignmentId)).thenReturn(Optional.empty());
+		UUID studentId = UUID.randomUUID();
+		DeadlineExtension live = new DeadlineExtension(studentId, DUE.plusSeconds(3600), "live", "actor", CLOCK);
+		DeadlineExtension revoked = new DeadlineExtension(studentId, DUE.plusSeconds(7200), "revoked", "actor", CLOCK);
+		revoked.revoke("actor", CLOCK);
+		when(extensions.findByStudentIdOrderByGrantedAtDesc(studentId)).thenReturn(List.of(live, revoked));
 
-		assertThatThrownBy(() -> service.findExtensions(assignmentId)).isInstanceOf(EntityNotFoundException.class);
+		assertThat(service.findExtensionsForStudent(studentId)).extracting(DeadlineExtensionView::reason)
+			.containsExactly("live", "revoked");
 	}
 
 	@Test
@@ -124,13 +117,10 @@ class DefaultAssignmentServiceTest {
 		AssignmentRepository assignments = mock(AssignmentRepository.class);
 		DeadlineExtensionRepository extensions = mock(DeadlineExtensionRepository.class);
 		DefaultAssignmentService service = new DefaultAssignmentService(assignments, extensions, CLOCK);
-		UUID assignmentId = UUID.randomUUID();
 		UUID studentId = UUID.randomUUID();
-		when(assignments.findById(assignmentId)).thenReturn(Optional.of(assignment()));
-		when(extensions.existsByAssignmentIdAndStudentIdAndRevokedAtIsNull(assignmentId, studentId)).thenReturn(true);
+		when(extensions.existsByStudentIdAndRevokedAtIsNull(studentId)).thenReturn(true);
 
-		assertThatThrownBy(
-				() -> service.grantExtension(assignmentId, studentId, DUE.plusSeconds(3600), "reason", "actor"))
+		assertThatThrownBy(() -> service.grantExtension(studentId, DUE.plusSeconds(3600), "reason", "actor"))
 			.isInstanceOf(IllegalStateException.class)
 			.hasMessageContaining("live extension");
 	}
@@ -141,36 +131,28 @@ class DefaultAssignmentServiceTest {
 		AssignmentRepository assignments = mock(AssignmentRepository.class);
 		DeadlineExtensionRepository extensions = mock(DeadlineExtensionRepository.class);
 		DefaultAssignmentService service = new DefaultAssignmentService(assignments, extensions, CLOCK);
-		UUID assignmentId = UUID.randomUUID();
 		UUID studentId = UUID.randomUUID();
-		DeadlineExtension old = new DeadlineExtension(assignmentId, studentId, DUE.plusSeconds(3600), "old", "actor",
-				CLOCK);
+		DeadlineExtension old = new DeadlineExtension(studentId, DUE.plusSeconds(3600), "old", "actor", CLOCK);
 		UUID oldId = old.toView().id();
-		when(assignments.findById(assignmentId)).thenReturn(Optional.of(assignment()));
 		when(extensions.findById(oldId)).thenReturn(Optional.of(old));
 		when(extensions.save(old)).thenReturn(old);
-		when(extensions.existsByAssignmentIdAndStudentIdAndRevokedAtIsNull(assignmentId, studentId)).thenReturn(false);
-		DeadlineExtension replacement = new DeadlineExtension(assignmentId, studentId, DUE.plusSeconds(7200), "new",
-				"actor", CLOCK);
+		when(extensions.existsByStudentIdAndRevokedAtIsNull(studentId)).thenReturn(false);
+		DeadlineExtension replacement = new DeadlineExtension(studentId, DUE.plusSeconds(7200), "new", "actor", CLOCK);
 		when(extensions.save(org.mockito.ArgumentMatchers.any(DeadlineExtension.class))).thenReturn(replacement);
 
-		service.revokeExtension(assignmentId, oldId, "actor");
-		assertThat(service.grantExtension(assignmentId, studentId, DUE.plusSeconds(7200), "new", "actor").reason())
-			.isEqualTo("new");
+		service.revokeExtension(studentId, oldId, "actor");
+		assertThat(service.grantExtension(studentId, DUE.plusSeconds(7200), "new", "actor").reason()).isEqualTo("new");
 	}
 
 	@Test
-	@DisplayName("refuses to revoke an extension granted on another assignment")
-	void refusesToRevokeAnExtensionGrantedOnAnotherAssignment() {
-		// The extension identifier alone used to be enough: naming any assignment in the
-		// URL revoked the extension anyway, so one student lost their deadline because an
-		// instructor was looking at a different assignment.
+	@DisplayName("refuses to revoke an extension belonging to another student")
+	void refusesToRevokeAnExtensionBelongingToAnotherStudent() {
 		AssignmentRepository assignments = mock(AssignmentRepository.class);
 		DeadlineExtensionRepository extensions = mock(DeadlineExtensionRepository.class);
 		DefaultAssignmentService service = new DefaultAssignmentService(assignments, extensions, CLOCK);
-		UUID grantedOn = UUID.randomUUID();
-		DeadlineExtension extension = new DeadlineExtension(grantedOn, UUID.randomUUID(), DUE.plusSeconds(3600),
-				"granted", "actor", CLOCK);
+		UUID studentId = UUID.randomUUID();
+		DeadlineExtension extension = new DeadlineExtension(studentId, DUE.plusSeconds(3600), "granted", "actor",
+				CLOCK);
 		UUID extensionId = extension.toView().id();
 		when(extensions.findById(extensionId)).thenReturn(Optional.of(extension));
 
@@ -182,12 +164,6 @@ class DefaultAssignmentServiceTest {
 	@Test
 	@DisplayName("refuses a push to a draft with no deadline rather than failing later")
 	void refusesAPushToADraftThatHasNoDueDateRatherThanFailing() {
-		// Reachable without doing anything unusual: publish an assignment, which
-		// provisions a repository for every enrolled student, then take it back to draft
-		// and clear the date - a draft is not required to have one. The student still
-		// holds the repository, and their next push asked for a due date the assignment
-		// no longer has. The state alone answers this, and asking for the date first
-		// turned "not published yet" into a failed push nobody could explain.
 		AssignmentRepository assignments = mock(AssignmentRepository.class);
 		DeadlineExtensionRepository extensions = mock(DeadlineExtensionRepository.class);
 		DefaultAssignmentService service = new DefaultAssignmentService(assignments, extensions, CLOCK);
@@ -197,8 +173,7 @@ class DefaultAssignmentServiceTest {
 		assignment.changeStatus(AssignmentStatus.DRAFT, CLOCK);
 		assignment.update(draftWithoutDates(), CLOCK);
 		when(assignments.findById(assignmentId)).thenReturn(Optional.of(assignment));
-		when(extensions.findByAssignmentIdAndStudentIdAndRevokedAtIsNull(assignmentId, studentId))
-			.thenReturn(Optional.empty());
+		when(extensions.findByStudentIdAndRevokedAtIsNull(studentId)).thenReturn(Optional.empty());
 
 		AdmissionDecision decision = service.canAccept(assignmentId, studentId, NOW);
 

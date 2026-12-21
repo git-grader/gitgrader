@@ -15,6 +15,7 @@ import { useMeta } from '../components/MetaProvider';
 import { cloneCommand, repositoryPath } from '../components/cloneUrl';
 import { CopyableCode } from '../components/CopyableCode';
 import type { ClassStudentReport, StudentUpdate } from '../api';
+import { Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from '@mui/material';
 
 function Coursework({ report, courseId, classId }: {
   report: ClassStudentReport;
@@ -166,6 +167,29 @@ export function StudentDetailPage() {
     mutationFn: () => api.revokeStudentResultsOverview(id)
   });
 
+  const extensionsQuery = useQuery({
+    queryKey: queryKeys.students.extensions(id),
+    queryFn: () => api.getStudentExtensions(id),
+    enabled: !!id
+  });
+  const [extensionForm, setExtensionForm] = useState({ extendedDueAt: '', reason: '' });
+  const grantExtensionMutation = useMutation({
+    mutationFn: () => api.grantStudentExtension(id, {
+      extendedDueAt: new Date(extensionForm.extendedDueAt).toISOString(),
+      reason: extensionForm.reason
+    }),
+    onSuccess: () => {
+      setExtensionForm({ extendedDueAt: '', reason: '' });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.students.extensions(id) });
+    }
+  });
+  const revokeExtensionMutation = useMutation({
+    mutationFn: (extensionId: string) => api.revokeStudentExtension(id, extensionId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.students.extensions(id) });
+    }
+  });
+
   if (query.isLoading || !student && !query.isError) return <CircularProgress aria-label="Loading student" />;
   if (query.isError || !student) return <QueryErrorNotice message="The student could not be loaded." onRetry={() => void query.refetch()} />;
 
@@ -228,6 +252,72 @@ export function StudentDetailPage() {
             onClick={() => { if (window.confirm('Reset this student\'s results link? The current link stops working immediately.')) resetOverviewMutation.mutate(); }}
           >
             {resetOverviewMutation.isPending ? 'Resetting…' : 'Reset results link'}
+          </Button>
+        </Box>
+      </Paper>
+      <Paper component="section" aria-label="Deadline extension" variant="outlined" sx={{ p: { xs: 2, sm: 3 }, display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <Typography variant="h6">Deadline extension</Typography>
+        <Typography variant="body2" color="text.secondary">
+          Give this student more time for all assignments. The extension replaces each assignment&apos;s due date for this student.
+        </Typography>
+        {extensionsQuery.isLoading ? (
+          <CircularProgress aria-label="Loading extensions" />
+        ) : extensionsQuery.isError ? (
+          <QueryErrorNotice message="The extensions could not be loaded." onRetry={() => void extensionsQuery.refetch()} />
+        ) : (extensionsQuery.data ?? []).length === 0 ? (
+          <Typography variant="body2" color="text.secondary">No extensions granted.</Typography>
+        ) : (
+          <TableContainer sx={{ width: '100%', overflowX: 'auto' }}>
+            <Table size="small" sx={{ minWidth: 520 }}>
+              <TableHead>
+                <TableRow>
+                  <TableCell>Extended due</TableCell>
+                  <TableCell>Reason</TableCell>
+                  <TableCell>Revoked</TableCell>
+                  <TableCell align="right">Actions</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {(extensionsQuery.data ?? []).map((ext) => (
+                  <TableRow key={ext.id}>
+                    <TableCell>{new Date(ext.extendedDueAt).toLocaleString()}</TableCell>
+                    <TableCell sx={{ overflowWrap: 'anywhere' }}>{ext.reason}</TableCell>
+                    <TableCell>{ext.revokedAt ? new Date(ext.revokedAt).toLocaleString() : '—'}</TableCell>
+                    <TableCell align="right">
+                      {!ext.revokedAt && (
+                        <Button size="small" color="warning" disabled={revokeExtensionMutation.isPending}
+                          onClick={() => { if (window.confirm('Revoke this extension?')) revokeExtensionMutation.mutate(ext.id); }}>
+                          Revoke
+                        </Button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        )}
+        <MutationErrorAlert error={grantExtensionMutation.error ?? revokeExtensionMutation.error} />
+        <Box component="form" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 2 }}
+          onSubmit={(e) => { e.preventDefault(); grantExtensionMutation.mutate(); }}>
+          <TextField
+            label="Extended due at"
+            type="datetime-local"
+            required
+            slotProps={{ inputLabel: { shrink: true } }}
+            value={extensionForm.extendedDueAt}
+            onChange={(e) => setExtensionForm({ ...extensionForm, extendedDueAt: e.target.value })}
+            disabled={grantExtensionMutation.isPending}
+          />
+          <TextField
+            label="Reason"
+            required
+            value={extensionForm.reason}
+            onChange={(e) => setExtensionForm({ ...extensionForm, reason: e.target.value })}
+            disabled={grantExtensionMutation.isPending}
+          />
+          <Button type="submit" variant="outlined" disabled={grantExtensionMutation.isPending} sx={{ justifySelf: 'start' }}>
+            {grantExtensionMutation.isPending ? 'Granting…' : 'Grant extension'}
           </Button>
         </Box>
       </Paper>

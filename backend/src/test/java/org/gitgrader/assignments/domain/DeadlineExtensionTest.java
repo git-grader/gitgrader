@@ -31,11 +31,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * Tests for the {@link DeadlineExtension} entity.
  *
  * <p>
- * An extension moves the date a grade is judged against, so the grant carries a non-blank
- * reason, the granting instructor and the instant rather than a bare new deadline.
- * Revoking records its actor and instant instead of deleting the row, because a withdrawn
- * extension still has to remain legible to whoever reads the record of a deadline that
- * was in force at the time.
+ * A student-wide extension moves the due date for all assignments for that student, so
+ * the grant carries a non-blank reason, the granting instructor and the instant rather
+ * than a bare new deadline. Revoking records its actor and instant instead of deleting
+ * the row.
  */
 class DeadlineExtensionTest {
 
@@ -64,8 +63,7 @@ class DeadlineExtensionTest {
 	}
 
 	private static DeadlineExtension extension(String reason) {
-		return new DeadlineExtension(UUID.randomUUID(), UUID.randomUUID(), NOW.plusSeconds(3600), reason, "instructor",
-				CLOCK);
+		return new DeadlineExtension(UUID.randomUUID(), NOW.plusSeconds(3600), reason, "instructor", CLOCK);
 	}
 
 }

@@ -27,26 +27,24 @@ import org.springframework.data.jpa.repository.JpaRepository;
 interface DeadlineExtensionRepository extends JpaRepository<DeadlineExtension, UUID> {
 
 	/**
-	 * Lists every extension ever granted on an assignment, newest first.
-	 * @param assignmentId assignment identifier
+	 * Lists every extension ever granted to a student, newest first.
+	 * @param studentId student identifier
 	 * @return granted extensions, revoked ones included
 	 */
-	List<DeadlineExtension> findByAssignmentIdOrderByGrantedAtDesc(UUID assignmentId);
+	List<DeadlineExtension> findByStudentIdOrderByGrantedAtDesc(UUID studentId);
 
 	/**
-	 * Finds the sole live extension for a student and assignment.
-	 * @param assignmentId assignment identifier
+	 * Finds the sole live extension for a student.
 	 * @param studentId student identifier
 	 * @return live extension, if one exists
 	 */
-	Optional<DeadlineExtension> findByAssignmentIdAndStudentIdAndRevokedAtIsNull(UUID assignmentId, UUID studentId);
+	Optional<DeadlineExtension> findByStudentIdAndRevokedAtIsNull(UUID studentId);
 
 	/**
-	 * Reports whether the Java-enforced live-extension slot is occupied.
-	 * @param assignmentId assignment identifier
+	 * Reports whether the live-extension slot is occupied for a student.
 	 * @param studentId student identifier
 	 * @return true when a non-revoked extension exists
 	 */
-	boolean existsByAssignmentIdAndStudentIdAndRevokedAtIsNull(UUID assignmentId, UUID studentId);
+	boolean existsByStudentIdAndRevokedAtIsNull(UUID studentId);
 
 }

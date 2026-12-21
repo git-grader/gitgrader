@@ -28,16 +28,13 @@ import jakarta.persistence.Version;
 import org.gitgrader.assignments.DeadlineExtensionView;
 import org.jspecify.annotations.Nullable;
 
-/** A reasoned per-student extension that is revoked softly and never deleted. */
+/** A reasoned student-wide extension that is revoked softly and never deleted. */
 @Entity
 @Table(name = "deadline_extensions")
 public class DeadlineExtension {
 
 	@Id
 	private UUID id;
-
-	@Column(name = "assignment_id", nullable = false)
-	private UUID assignmentId;
 
 	@Column(name = "student_id", nullable = false)
 	private UUID studentId;
@@ -71,22 +68,19 @@ public class DeadlineExtension {
 	}
 
 	/**
-	 * Grants a reasoned extension.
-	 * @param assignmentId assignment identifier
+	 * Grants a reasoned extension that applies to all assignments for the student.
 	 * @param studentId student identifier
 	 * @param extendedDueAt replacement due instant
 	 * @param reason non-blank reason
 	 * @param actor granting instructor
 	 * @param clock application clock
 	 */
-	public DeadlineExtension(UUID assignmentId, UUID studentId, Instant extendedDueAt, String reason, String actor,
-			Clock clock) {
+	public DeadlineExtension(UUID studentId, Instant extendedDueAt, String reason, String actor, Clock clock) {
 		if (reason.isBlank()) {
 			throw new IllegalArgumentException("Deadline extension reason must not be blank");
 		}
 		Instant now = Instant.now(clock);
 		this.id = UUID.randomUUID();
-		this.assignmentId = assignmentId;
 		this.studentId = studentId;
 		this.extendedDueAt = extendedDueAt;
 		this.reason = reason;
@@ -121,8 +115,8 @@ public class DeadlineExtension {
 	 * @return extension view
 	 */
 	public DeadlineExtensionView toView() {
-		return new DeadlineExtensionView(this.id, this.assignmentId, this.studentId, this.extendedDueAt, this.reason,
-				this.grantedBy, this.grantedAt, this.revokedAt, this.revokedBy, this.createdAt);
+		return new DeadlineExtensionView(this.id, this.studentId, this.extendedDueAt, this.reason, this.grantedBy,
+				this.grantedAt, this.revokedAt, this.revokedBy, this.createdAt);
 	}
 
 }

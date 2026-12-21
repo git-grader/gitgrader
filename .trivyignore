@@ -1,0 +1,18 @@
+# Paketo build-time helper binaries only.
+#
+# Trivy flags Go stdlib / golang.org/x/net findings in
+#   layers/paketo-buildpacks_ca-certificates/helper/helper
+#   layers/paketo-buildpacks_jvm-vendors/helper/helper
+# These helpers run during `spring-boot:build-image` to install CA certificates
+# and choose the JVM vendor. They are not started by the image's CNB launcher at
+# runtime, and no application code imports them; the application jars, the JVM
+# and the launcher all scan clean. The pinned builder 0.0.245 is the newest
+# available, so these exceptions stay until upstream buildpacks ship patched
+# helpers. Review when a newer builder is published (target: 2027-01-01).
+#
+# Scoped to these five IDs only - no blanket HIGH/CRITICAL suppression.
+CVE-2026-97044
+CVE-2026-97048
+CVE-2026-97049
+CVE-2026-97050
+CVE-2026-97053

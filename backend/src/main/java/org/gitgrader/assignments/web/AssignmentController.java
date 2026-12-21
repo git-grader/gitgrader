@@ -16,23 +16,18 @@
 
 package org.gitgrader.assignments.web;
 
-import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Future;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 
 import org.gitgrader.assignments.AssignmentAdministration;
 import org.gitgrader.assignments.AssignmentCatalog;
 import org.gitgrader.assignments.AssignmentDefinition;
 import org.gitgrader.assignments.AssignmentStatus;
 import org.gitgrader.assignments.AssignmentView;
-import org.gitgrader.assignments.DeadlineExtensionView;
 import org.gitgrader.identity.ActorProvider;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
@@ -41,7 +36,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -138,28 +132,6 @@ public class AssignmentController {
 		// opens. The database also refuses to leave DRAFT without a template, a test
 		// suite, a runtime and both dates.
 		return this.administration.changeStatus(id, AssignmentStatus.OPEN);
-	}
-
-	@GetMapping("/{id}/extensions")
-	public List<DeadlineExtensionView> extensions(@PathVariable UUID id) {
-		return this.catalog.findExtensions(id);
-	}
-
-	@PostMapping("/{id}/extensions")
-	@ResponseStatus(HttpStatus.CREATED)
-	public DeadlineExtensionView grantExtension(@PathVariable UUID id, @Valid @RequestBody ExtensionRequest request) {
-		return this.administration.grantExtension(id, request.studentId(), request.extendedDueAt(), request.reason(),
-				this.actors.currentActor().id());
-	}
-
-	@DeleteMapping("/{id}/extensions/{extensionId}")
-	public DeadlineExtensionView revokeExtension(@PathVariable UUID id, @PathVariable UUID extensionId) {
-		return this.administration.revokeExtension(id, extensionId, this.actors.currentActor().id());
-	}
-
-	/** Deadline extension request. */
-	public record ExtensionRequest(@NotNull UUID studentId, @NotNull @Future Instant extendedDueAt,
-			@NotBlank String reason) {
 	}
 
 }

@@ -91,9 +91,8 @@ public class DefaultAssignmentService implements AssignmentCatalog, AssignmentAd
 
 	@Override
 	@Transactional(readOnly = true)
-	public List<DeadlineExtensionView> findExtensions(UUID assignmentId) {
-		requireAssignment(assignmentId);
-		return this.extensions.findByAssignmentIdOrderByGrantedAtDesc(assignmentId)
+	public List<DeadlineExtensionView> findExtensionsForStudent(UUID studentId) {
+		return this.extensions.findByStudentIdOrderByGrantedAtDesc(studentId)
 			.stream()
 			.map(DeadlineExtension::toView)
 			.toList();
@@ -103,7 +102,7 @@ public class DefaultAssignmentService implements AssignmentCatalog, AssignmentAd
 	@Transactional(readOnly = true)
 	public Instant effectiveDueAt(UUID assignmentId, UUID studentId) {
 		Assignment assignment = requireAssignment(assignmentId);
-		return this.extensions.findByAssignmentIdAndStudentIdAndRevokedAtIsNull(assignmentId, studentId)
+		return this.extensions.findByStudentIdAndRevokedAtIsNull(studentId)
 			.map(DeadlineExtension::extendedDueAt)
 			.orElseGet(assignment::dueAt);
 	}
@@ -112,8 +111,7 @@ public class DefaultAssignmentService implements AssignmentCatalog, AssignmentAd
 	@Transactional(readOnly = true)
 	public AdmissionDecision canAccept(UUID assignmentId, UUID studentId, Instant serverReceivedAt) {
 		Assignment assignment = requireAssignment(assignmentId);
-		Instant extendedDueAt = this.extensions
-			.findByAssignmentIdAndStudentIdAndRevokedAtIsNull(assignmentId, studentId)
+		Instant extendedDueAt = this.extensions.findByStudentIdAndRevokedAtIsNull(studentId)
 			.map(DeadlineExtension::extendedDueAt)
 			.orElse(null);
 		return assignment.canAccept(serverReceivedAt, extendedDueAt);
@@ -145,21 +143,18 @@ public class DefaultAssignmentService implements AssignmentCatalog, AssignmentAd
 	}
 
 	@Override
-	public DeadlineExtensionView grantExtension(UUID assignmentId, UUID studentId, Instant extendedDueAt, String reason,
-			String actor) {
-		requireAssignment(assignmentId);
-		if (this.extensions.existsByAssignmentIdAndStudentIdAndRevokedAtIsNull(assignmentId, studentId)) {
-			throw new IllegalStateException("Student already has a live extension for this assignment");
+	public DeadlineExtensionView grantExtension(UUID studentId, Instant extendedDueAt, String reason, String actor) {
+		if (this.extensions.existsByStudentIdAndRevokedAtIsNull(studentId)) {
+			throw new IllegalStateException("Student already has a live extension");
 		}
-		DeadlineExtension extension = new DeadlineExtension(assignmentId, studentId, extendedDueAt, reason, actor,
-				this.clock);
+		DeadlineExtension extension = new DeadlineExtension(studentId, extendedDueAt, reason, actor, this.clock);
 		return this.extensions.save(extension).toView();
 	}
 
 	@Override
-	public DeadlineExtensionView revokeExtension(UUID assignmentId, UUID extensionId, String actor) {
+	public DeadlineExtensionView revokeExtension(UUID studentId, UUID extensionId, String actor) {
 		DeadlineExtension extension = this.extensions.findById(extensionId)
-			.filter((candidate) -> candidate.toView().assignmentId().equals(assignmentId))
+			.filter((candidate) -> candidate.toView().studentId().equals(studentId))
 			.orElseThrow(() -> new EntityNotFoundException("Deadline extension not found: " + extensionId));
 		extension.revoke(actor, this.clock);
 		return this.extensions.save(extension).toView();

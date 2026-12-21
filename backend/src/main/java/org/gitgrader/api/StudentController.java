@@ -24,14 +24,17 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
+import org.gitgrader.assignments.AssignmentAdministration;
+import org.gitgrader.assignments.AssignmentCatalog;
+import org.gitgrader.assignments.DeadlineExtensionView;
 import org.gitgrader.identity.Actor;
 import org.gitgrader.identity.ActorProvider;
 import org.gitgrader.identity.StudentDirectory;
 import org.gitgrader.identity.StudentRegistry;
 import org.gitgrader.identity.StudentSearch;
 import org.gitgrader.identity.StudentStatus;
-import org.gitgrader.identity.StudentView;
 import org.gitgrader.identity.StudentUpdate;
+import org.gitgrader.identity.StudentView;
 import org.gitgrader.sshkeys.SshKeyOrigin;
 import org.gitgrader.sshkeys.SshKeyRegistry;
 import org.gitgrader.sshkeys.SshKeyView;
@@ -50,6 +53,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Serves instructor student and SSH-key administration. */
+@SuppressWarnings("checkstyle:classfanoutcomplexity")
 @RestController
 @RequestMapping("/api/v1/students")
 @PreAuthorize("hasAnyRole('INSTRUCTOR','ADMIN')")
@@ -63,12 +67,18 @@ public class StudentController {
 
 	private final ActorProvider actors;
 
+	private final AssignmentCatalog assignments;
+
+	private final AssignmentAdministration assignmentAdministration;
+
 	public StudentController(StudentDirectory students, StudentRegistry registry, SshKeyRegistry keys,
-			ActorProvider actors) {
+			ActorProvider actors, AssignmentCatalog assignments, AssignmentAdministration assignmentAdministration) {
 		this.students = students;
 		this.registry = registry;
 		this.keys = keys;
 		this.actors = actors;
+		this.assignments = assignments;
+		this.assignmentAdministration = assignmentAdministration;
 	}
 
 	@GetMapping
@@ -127,6 +137,25 @@ public class StudentController {
 				this.actors.currentActor().id());
 	}
 
+	@GetMapping("/{id}/extensions")
+	public List<DeadlineExtensionView> extensions(@PathVariable UUID id) {
+		requireStudent(id);
+		return this.assignments.findExtensionsForStudent(id);
+	}
+
+	@PostMapping("/{id}/extensions")
+	public DeadlineExtensionView grantExtension(@PathVariable UUID id, @Valid @RequestBody ExtensionRequest request) {
+		requireStudent(id);
+		return this.assignmentAdministration.grantExtension(id, request.extendedDueAt(), request.reason(),
+				this.actors.currentActor().id());
+	}
+
+	@org.springframework.web.bind.annotation.DeleteMapping("/{id}/extensions/{extensionId}")
+	public DeadlineExtensionView revokeExtension(@PathVariable UUID id, @PathVariable UUID extensionId) {
+		requireStudent(id);
+		return this.assignmentAdministration.revokeExtension(id, extensionId, this.actors.currentActor().id());
+	}
+
 	private StudentView requireStudent(UUID id) {
 		return this.students.findById(id).orElseThrow(() -> new EntityNotFoundException("Student not found"));
 	}
@@ -180,6 +209,10 @@ public class StudentController {
 
 	/** Reason for a key operation. */
 	public record ReasonRequest(@NotBlank String reason) {
+	}
+
+	/** Deadline extension request. */
+	public record ExtensionRequest(@NotNull java.time.Instant extendedDueAt, @NotBlank String reason) {
 	}
 
 }

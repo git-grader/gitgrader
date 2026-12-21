@@ -19,6 +19,8 @@ package org.gitgrader.api;
 import java.time.Instant;
 import java.util.UUID;
 
+import org.gitgrader.assignments.AssignmentAdministration;
+import org.gitgrader.assignments.AssignmentCatalog;
 import org.gitgrader.identity.Actor;
 import org.gitgrader.identity.ActorProvider;
 import org.gitgrader.identity.ActorType;
@@ -70,7 +72,8 @@ class StudentControllerTest {
 		this.keys = mock(SshKeyRegistry.class);
 		ActorProvider actors = () -> INSTRUCTOR;
 		this.mvc = MockMvcBuilders
-			.standaloneSetup(new StudentController(this.students, this.registry, this.keys, actors))
+			.standaloneSetup(new StudentController(this.students, this.registry, this.keys, actors,
+					mock(AssignmentCatalog.class), mock(AssignmentAdministration.class)))
 			.build();
 	}
 
