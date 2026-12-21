@@ -287,13 +287,31 @@ public class GitSshServer implements SmartLifecycle {
 			throws IOException {
 		Optional<RepositoryRecord> record = this.repositoryProvisioner.resolveOrProvision(requested, student);
 		if (record.isEmpty() || !record.get().studentId().equals(student.studentId())) {
-			logger.info("Refused {} for student {} on path {}", command, student.studentId(), requested);
+			logger.info("Refused {} for student {} on path {}", forLog(command), student.studentId(),
+					forLog(requested));
 			throw new IOException("Repository not found, or you do not have access to it.");
 		}
 		if (command.contains(RECEIVE_PACK_COMMAND) && !this.repositoryService.acceptsPushes(record.get())) {
 			throw new IOException("This repository is not accepting pushes.");
 		}
 		return record.get();
+	}
+
+	/**
+	 * Renders a value safe to place on a single log line.
+	 *
+	 * <p>
+	 * The SSH command line is the client's to shape, and neither SLF4J nor the configured
+	 * log pattern removes line breaks, so a requested path or command carrying CR or LF
+	 * would let any authenticated student forge log lines - an operator's review, or an
+	 * alert keyed on their content, reading events that never happened. Only the log
+	 * rendering is affected; the refusal is unchanged.
+	 * @param value the attacker-controlled value
+	 * @return the value with every run of carriage returns and line breaks replaced by a
+	 * space
+	 */
+	private static String forLog(String value) {
+		return value == null ? "" : value.replaceAll("[\\r\\n]+", " ");
 	}
 
 }
