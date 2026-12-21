@@ -10,11 +10,12 @@ import { queryKeys } from '../api/queryKeys';
 import { QueryErrorNotice } from '../components/QueryErrorNotice';
 import { MutationErrorAlert, problemFieldErrors } from '../components/MutationErrorAlert';
 import { PageHeader } from '../components/PageHeader';
+import { ReasonDialog } from '../components/ReasonDialog';
 import { StudentStatusChip } from '../components/StudentStatusChip';
 import { useMeta } from '../components/MetaProvider';
 import { cloneCommand, repositoryPath } from '../components/cloneUrl';
 import { CopyableCode } from '../components/CopyableCode';
-import type { ClassStudentReport, StudentUpdate } from '../api';
+import type { ClassStudentReport, SshKey, StudentUpdate } from '../api';
 import { Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from '@mui/material';
 
 function Coursework({ report, courseId, classId }: {
@@ -130,6 +131,10 @@ export function StudentDetailPage() {
   const sshKeys = query.data?.sshKeys ?? [];
   const [form, setForm] = useState<StudentUpdate | null>(null);
   const [keyForm, setKeyForm] = useState({ label: '', publicKey: '', reason: '' });
+  // The two actions that collect a reason. They were `window.prompt` calls, which is
+  // not implemented in every browser - on those, the button did nothing at all.
+  const [suspendOpen, setSuspendOpen] = useState(false);
+  const [revokingKey, setRevokingKey] = useState<SshKey | null>(null);
   const mutation = useMutation({
     mutationFn: (update: StudentUpdate) => api.updateStudent(id, update),
     onSuccess: (updated) => {
@@ -223,7 +228,7 @@ export function StudentDetailPage() {
             <Button size="small" variant="outlined" disabled={statusMutation.isPending} onClick={() => statusMutation.mutate({ status: 'VERIFIED_BY_INSTRUCTOR', reason: 'Verified by instructor' })}>
               Verify
             </Button>
-            <Button size="small" variant="outlined" color="warning" disabled={statusMutation.isPending} onClick={() => { const reason = window.prompt('Suspension reason:', 'Suspended by instructor'); if (reason) statusMutation.mutate({ status: 'SUSPENDED', reason }); }}>
+            <Button size="small" variant="outlined" color="warning" disabled={statusMutation.isPending} onClick={() => setSuspendOpen(true)}>
               Suspend
             </Button>
             <Button size="small" variant="outlined" color="error" disabled={statusMutation.isPending} onClick={() => { if (window.confirm('Archive this student?')) statusMutation.mutate({ status: 'ARCHIVED', reason: 'Archived by instructor' }); }}>
@@ -389,7 +394,7 @@ export function StudentDetailPage() {
                       size="small"
                       color="warning"
                       disabled={revokeKeyMutation.isPending}
-                      onClick={() => { const reason = window.prompt('Revocation reason:', 'Revoked by instructor'); if (reason) revokeKeyMutation.mutate({ keyId: key.id, reason }); }}
+                      onClick={() => setRevokingKey(key)}
                     >
                       Revoke
                     </Button>
@@ -411,6 +416,33 @@ export function StudentDetailPage() {
           </Box>
         </Box>
       </Paper>
+      <ReasonDialog
+        open={suspendOpen}
+        title="Suspend student"
+        description="Suspending stops this student's pushes until the student is restored."
+        defaultValue="Suspended by instructor"
+        confirmLabel="Suspend"
+        pending={statusMutation.isPending}
+        onCancel={() => setSuspendOpen(false)}
+        onConfirm={(reason) => { statusMutation.mutate({ status: 'SUSPENDED', reason }); setSuspendOpen(false); }}
+      />
+      <ReasonDialog
+        open={revokingKey !== null}
+        title="Revoke SSH key"
+        description={revokingKey
+          ? `The key "${revokingKey.label}" (${revokingKey.fingerprint}) will stop authenticating pushes immediately.`
+          : ''}
+        defaultValue="Revoked by instructor"
+        confirmLabel="Revoke key"
+        pending={revokeKeyMutation.isPending}
+        onCancel={() => setRevokingKey(null)}
+        onConfirm={(reason) => {
+          if (revokingKey) {
+            revokeKeyMutation.mutate({ keyId: revokingKey.id, reason });
+          }
+          setRevokingKey(null);
+        }}
+      />
     </Box>
   );
 }

@@ -3,7 +3,7 @@
 
 import { expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { StudentDetailPage } from '../src/pages/StudentDetailPage';
@@ -119,6 +119,42 @@ it('resets the results-overview link after confirmation', async () => {
   expect(await screen.findByText(/results link was reset/i)).toBeInTheDocument();
   expect(confirm).toHaveBeenCalledWith(expect.stringContaining('stops working'));
   confirm.mockRestore();
+});
+
+/**
+ * Suspending used to ask for the reason through `window.prompt`, which is not
+ * implemented in every browser - on those the button did nothing at all. The
+ * dialog must arrive pre-filled, refuse an empty reason, and send what was typed.
+ */
+it('collects a suspension reason in a dialog and sends it with the status change', async () => {
+  stubStudent();
+  let body: unknown;
+  server.use(http.patch('/api/v1/students/s1/status', async ({ request }) => {
+    body = await request.json();
+    return HttpResponse.json({
+      id: 's1', studentUsername: 'alice', fullName: 'Alice Lee', email: 'alice@example.org',
+      status: 'SUSPENDED', registeredAt: '2026-01-01T00:00:00Z'
+    });
+  }));
+  renderDetail();
+
+  await screen.findByRole('heading', { name: 'Edit Student' });
+  await userEvent.click(screen.getByRole('button', { name: 'Suspend' }));
+
+  const dialog = await screen.findByRole('dialog');
+  const reasonField = within(dialog).getByRole('textbox', { name: 'Reason' });
+  expect(reasonField).toHaveValue('Suspended by instructor');
+
+  await userEvent.clear(reasonField);
+  expect(within(dialog).getByRole('button', { name: 'Suspend' })).toBeDisabled();
+
+  await userEvent.type(reasonField, 'Academic integrity review');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Suspend' }));
+
+  await waitFor(() => {
+    expect(body).toMatchObject({ status: 'SUSPENDED', reason: 'Academic integrity review' });
+  });
+  await waitFor(() => { expect(screen.queryByRole('dialog')).not.toBeInTheDocument(); });
 });
 
 it('shows read-only latest coursework while preserving best score and hiding hidden-test internals', async () => {
