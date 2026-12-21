@@ -76,8 +76,8 @@ box, the modules inside those, and the path a submission takes.
   append-only submissions and grading runs.
 - PostgreSQL-backed queue, container runner isolation, opaque result tokens,
   LDAP instructor/admin authentication, audit events, and rate limits.
-- Java 25, Spring Boot 4.1.1, Spring Modulith 2.1.1, Spring Security 7.1,
-  JGit 7.8.0, Apache MINA SSHD 2.20.0, docker-java 3.7.1, Flyway, PostgreSQL,
+- Java 25, Spring Boot 4.2.0, Spring Modulith 2.2.0, Spring Security 7.1,
+  JGit 8.0.0, Apache MINA SSHD 2.21.0, docker-java 3.7.1, Flyway, PostgreSQL,
   and Testcontainers; Vite 8, React 19, TypeScript, MUI v9, TanStack Query, and
   React Router 8.
 

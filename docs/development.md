@@ -36,6 +36,17 @@ scripts/dev-up.sh
 scripts/dev-down.sh
 ```
 
+To inspect repositories, templates, hidden tests and grading workspaces with
+ordinary file tools, add `compose.local.yaml` as well: it swaps the named
+volumes for plain directories under `./local-data`.
+
+```sh
+docker compose -f compose.yaml -f compose.local.yaml up -d
+```
+
+Development only: `scripts/backup.sh` archives the named volumes, so the
+`./local-data` tree is not covered by it.
+
 Running the application directly with `./mvnw spring-boot:run
 -Dspring-boot.run.profiles=dev` enables local accounts: `instructor` /
 `instructor` and `admin` / `admin`, defined in

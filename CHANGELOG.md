@@ -47,6 +47,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   SSH host, port and user advertised by `/api/v1/meta` (which now also exposes
   `sshUser`), so no fork has to patch a host into the UI; a non-default port is
   spelled out in the clone command.
+- Every security chain now sends `Strict-Transport-Security` on secure requests —
+  one year, without the `includeSubDomains` or `preload` extensions, which belong
+  to the domain's owner rather than to a default this service picks. The header is
+  only ever sent when the request itself is secure, so the plain-HTTP demo is
+  unaffected; behind a TLS-terminating proxy it arrives once
+  `server.forward-headers-strategy` makes the container see the real scheme.
+- HTTP Basic credentials presented to the actuator endpoints are now rate limited.
+  They were the one credential entry point without a limit: the sign-in filter only
+  ever matched the form-login POST, so password guessing against any `/actuator/**`
+  path ran at unlimited rate — and with LDAP enabled, every attempt also cost a
+  directory search and bind. The attempts share the sign-in allowance per address,
+  and requests that present no credentials are not counted, so a flood cannot drain
+  a legitimate administrator's bucket.
 
 ### Fixed
 
@@ -73,6 +86,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   one-pending-per-assignment index and rolled back the whole requeue, so every job that
   worker held stayed claimed until its lease expired. The older job is now withdrawn and
   the newer submission is graded.
+- Compose forwarded three settings `docs/configuration.md` documents with environment
+  mappings but never passed to a container: `APP_DATA_DIRECTORY`,
+  `GRADING_RETAIN_WORKSPACES` and `GRADING_DOCKER_SHIM_MOUNT_PATH`. An operator who set
+  any of them in `.env` got a silently ignored value — the same failure mode as the LDAP
+  block this file's own comment says was fixed once before. The shim mount path reaches
+  the runner service, which is the one that builds the sandbox containers.
+- Suspending a student and revoking one of their SSH keys no longer collect the required
+  reason through `window.prompt`, which is not implemented in every browser — on those
+  the button did nothing at all, with no message. Both now open a dialog in the
+  application's own chrome, pre-filled, refusing an empty reason.
+- `compose.ldap-admin.yaml` hard-coded `LDAP_SERVER` while `docs/installation.md` told
+  operators to point it at their own directory. It is now an interpolation with the
+  development directory as its default, so the documented step works.
+- `scripts/install.sh` generated only the runner API secret and said nothing about the
+  database passwords, which keep the published `change-me-before-production` value
+  because Compose refuses empty ones rather than that one. It now warns plainly while
+  the placeholder is still in place, and the installation checklist no longer calls
+  them "generated". They are still not generated automatically: PostgreSQL applies
+  `POSTGRES_PASSWORD` only when it first initialises the data directory, so writing a
+  fresh value into the `.env` of an instance that already has a volume would lock the
+  application out of its own database.
+- The refusal log line for an unauthorized SSH repository request no longer echoes the
+  client's raw command line: SLF4J does not strip line breaks, so an authenticated
+  student could forge log lines with a path containing CR or LF. Both interpolated
+  values are now rendered onto a single line. The refusal itself is unchanged.
 
 ### Changed
 
@@ -83,6 +121,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The submission file explorer loads blobs up to 1 MiB only; a larger file is shown
   with the binary marker instead of having its whole content decoded into the heap
   per request.
+- The startup guards for local accounts and the public URL are allow-lists now, the
+  shape `LdapTransportGuard` already used and this changelog's own history argues
+  for: refusing only under the profile named `production` let a jar started with no
+  profile at all, or with one called `prod`, boot with development backdoor accounts
+  or publish result-link tokens over plain HTTP. Both now refuse unless the
+  configuration is safe (loopback, for the URL) or a `dev`/`test` profile says so
+  explicitly. An instance that was relying on an unnamed profile needs
+  `SPRING_PROFILES_ACTIVE` set — the refusal names the fix.
+- Documentation and reference fixes found while auditing the deployment path: the
+  README's stack versions had drifted (Spring Boot 4.2.0, Modulith 2.2.0, JGit 8.0.0,
+  MINA SSHD 2.21.0); `docs/configuration.md` showed the packaged
+  `STORAGE_TEMP_DIRECTORY` default without the note that the shipped Compose
+  deployment overrides it because the packaged value fails every run in a container,
+  and pointed the two CSP rows at a YAML that does not contain them;
+  `docs/e2e-test.md` probed with an unpinned `alpine:3.20` and now says plainly that
+  the run exercises the `dev` profile, so the production hardening is not under test
+  there; `docs/installation.md` described `none` forwarding as if it were dangerous
+  when `docs/security.md` correctly calls it safe but blunt; `compose.local.yaml` is
+  documented (header comment plus `docs/development.md`) instead of being an
+  undocumented overlay.
 
 ## [0.1.0] - 2026-10-25
 

@@ -34,10 +34,13 @@ something else and would grade every submission against empty directories.
 `scripts/install.sh` proves this and stops if it cannot. To check by hand:
 
 ```sh
+# The same digest-pinned image scripts/lib.sh uses, for the reason stated there:
+# a mutable tag can move, and the probe must test today's daemon behaviour.
+ALPINE_IMAGE="alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e"
 docker volume create probe-vol >/dev/null
-docker run --rm -v probe-vol:/v alpine:3.20 sh -c 'touch /v/marker'
+docker run --rm -v probe-vol:/v "$ALPINE_IMAGE" sh -c 'touch /v/marker'
 docker run --rm -v "$(docker volume inspect probe-vol --format '{{.Mountpoint}}')":/v \
-  alpine:3.20 sh -c 'test -f /v/marker && echo "daemon shares the host filesystem" || echo "UNUSABLE for grading"'
+  "$ALPINE_IMAGE" sh -c 'test -f /v/marker && echo "daemon shares the host filesystem" || echo "UNUSABLE for grading"'
 docker volume rm probe-vol >/dev/null
 ```
 
@@ -277,6 +280,14 @@ existed.
 
 ## 9. Authorization and exposure
 
+The whole run, step 9 included, executes under `compose.dev.yaml`, which sets
+the `dev` profile. The production profile is stricter where it matters most
+here: it exposes only `health`, `info` and `prometheus`, so `/actuator/metrics`
+answers `404` rather than the `401`/`200` pair below, and it forces secure
+cookies and an `https://` public URL. Those hardening choices are covered by
+the unit and configuration tests, not by this playbook; a production instance
+needs its own probe pass before release.
+
 | Probe | Expect |
 |---|---|
 | any `/api/v1/**` without a session | `401` problem+json, never a redirect |
@@ -322,9 +333,11 @@ authentication, authorisation and the admin boundary; the token-only result page
 with its security headers; and that a restart changes neither the host key nor
 the data.
 
-It does not cover: LDAP over TLS (the demo directory uses plaintext), a restore
-onto a running instance, upgrades, or more than one grading worker under load.
-Those need their own runs.
+It does not cover: the production profile itself (the run executes under `dev`,
+so the stricter Actuator exposure, secure cookies and HTTPS public-URL rule are
+unproven here — see step 9), LDAP over TLS (the demo directory uses plaintext),
+a restore onto a running instance, upgrades, or more than one grading worker
+under load. Those need their own runs.
 
 ## Defects this playbook has caught
 

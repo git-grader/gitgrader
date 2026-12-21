@@ -47,9 +47,12 @@ or users will receive a host-key warning.
 ## Reverse proxy and TLS
 
 Terminate HTTPS before the application. Keep SSH as direct TCP forwarding; HTTP
-proxies do not carry Git-over-SSH. Set
-`SERVER_FORWARD_HEADERS_STRATEGY=framework` only when the proxy is trusted,
-because the default `none` counts every request as coming from the proxy.
+proxies do not carry Git-over-SSH. The default
+`SERVER_FORWARD_HEADERS_STRATEGY=none` is safe but blunt: behind a proxy every
+request arrives as the proxy, so the per-address rate limits apply to everyone
+at once. Set it to `framework` only when the proxy overwrites the
+`X-Forwarded-*` headers it forwards, so a client cannot forge its own source
+address; [security.md](security.md) covers the trade-off.
 
 **nginx:**
 
@@ -77,7 +80,11 @@ and `GIT_SSH_PORT=2222`, and do not expose PostgreSQL.
 
 ## First-run checklist
 
-- Change generated database passwords and store `.env` as a secret.
+- Replace the example database passwords. `install.sh` generates only
+  `GRADING_RUNNER_API_SECRET`; `POSTGRES_PASSWORD` and
+  `SPRING_DATASOURCE_PASSWORD` keep the `change-me-before-production` value
+  from `.env.example` until you change them, and Compose accepts that value
+  because it only refuses empty ones. Store `.env` as a secret.
 - Set the HTTPS `APP_PUBLIC_URL`, public SSH name/port, support email, and proxy
   forwarding strategy.
 - Confirm persistent volumes are backed up and perform a restore drill.
@@ -110,8 +117,8 @@ docker compose -f compose.yaml -f compose.dev.yaml -f compose.ldap-admin.yaml \
 `compose.dev.yaml` is required, not optional: it is the file that defines the
 `openldap` service this UI attaches to, and Compose refuses the whole project
 before starting anything if a `depends_on` names a service no included file
-defines. Point `LDAP_SERVER` in the override at your own directory and drop that
-file from the command.
+defines. To attach the UI to your own directory instead, set `LDAP_SERVER` in
+`.env` (or the shell) to its endpoint and drop the dev file from the command.
 
 Open <http://127.0.0.1:8081/> locally, add users below the configured user search
 base, and add them to `gitgrader-instructors` or `gitgrader-admins`. Stop the UI

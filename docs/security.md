@@ -183,9 +183,13 @@ supervision, and review processes for authorship claims.
 
 Result URLs use high-entropy opaque tokens. Store only their hash plus a short
 support prefix; expire and revoke tokens, limit lookup attempts, and never log
-the complete value. Registration, login, SSH authentication, and token lookup
-use rate limits; audit events use hashed source IPs and must not contain private
-keys, passwords, or complete tokens.
+the complete value. Registration, login, SSH authentication, token lookup, and
+HTTP Basic credentials presented to the actuator endpoints use rate limits; the
+last of these shares the sign-in allowance per address, so one address gets one
+budget across both credential entry points. Requests that present no credentials
+are not counted, so a flood cannot drain an administrator's allowance. Audit
+events use hashed source IPs and must not contain private keys, passwords, or
+complete tokens.
 
 Interactive sign-ins, rejected sign-ins, and sign-outs by instructors and
 administrators join that trail as `LOGIN_SUCCEEDED`, `LOGIN_FAILED` and `LOGOUT`
@@ -265,3 +269,17 @@ credentials as secrets, and keep LDAP debug logging disabled in production.
 Use TLS at the reverse proxy for all HTTP traffic, secure cookies, and restrict
 Actuator/metrics access. Local development accounts are disabled under the
 production profile and production startup rejects their use.
+
+Every chain sends `Strict-Transport-Security` on secure requests — one year,
+without the `includeSubDomains` or `preload` extensions, which are decisions for
+the domain's owner rather than defaults this service makes. The header is only
+ever sent when the request itself is secure, so the plain-HTTP demo is
+unaffected; behind a TLS-terminating proxy it arrives once
+`server.forward-headers-strategy` makes the container see the real scheme.
+
+The startup guards for the three ways a deployment can be weaker than it looks —
+plaintext LDAP, local accounts, and a plain-HTTP public URL — are allow-lists,
+not denials of one profile name: each refuses unless the configuration is safe
+or a `dev` or `test` profile says so explicitly. An instance started with no
+profile, or with one called `prod`, is refused exactly like one started with
+`production`.
