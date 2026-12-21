@@ -9,7 +9,10 @@ services:
         condition: service_started
     environment:
       LAM_PASSWORD: ${LAM_PASSWORD:?Set LAM_PASSWORD in .env or the shell}
-      LDAP_SERVER: ldap://openldap:389
+      # Pointed at the development directory by default. installation.md tells
+      # operators to aim this at their own directory (and at ldaps:// for real
+      # use), which only works if it is an interpolation rather than a literal.
+      LDAP_SERVER: ${LDAP_SERVER:-ldap://openldap:389}
       LDAP_DOMAIN: ${LDAP_DOMAIN:-example.org}
       LDAP_BASE_DN: ${SECURITY_LDAP_BASE_DN:-dc=example,dc=org}
       LDAP_USER: ${SECURITY_LDAP_MANAGER_DN:-cn=admin,dc=example,dc=org}

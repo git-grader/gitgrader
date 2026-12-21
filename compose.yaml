@@ -33,6 +33,11 @@ services:
       GIT_REPOSITORY_DIRECTORY: /data/git/repositories
       GRADING_DOCKER_WORKSPACE_MOUNT_ROOT: ${GRADING_DOCKER_WORKSPACE_MOUNT_ROOT:-}
       GRADING_DOCKER_TESTS_MOUNT_ROOT: ${GRADING_DOCKER_TESTS_MOUNT_ROOT:-}
+      # Documented in docs/configuration.md, so it has to be named here too: an
+      # operator who sets it in .env and gets a silently ignored value has no way
+      # to tell a compose omission from an application bug.
+      GRADING_DOCKER_SHIM_MOUNT_PATH: ${GRADING_DOCKER_SHIM_MOUNT_PATH:-}
+      GRADING_RETAIN_WORKSPACES: ${GRADING_RETAIN_WORKSPACES:-false}
       GRADING_MAX_PARALLEL_JOBS: ${GRADING_MAX_PARALLEL_JOBS:-2}
       GRADING_DEFAULT_TIMEOUT: ${GRADING_DEFAULT_TIMEOUT:-120s}
       GRADING_DEFAULT_MEMORY_LIMIT: ${GRADING_DEFAULT_MEMORY_LIMIT:-512MB}
@@ -81,6 +86,7 @@ services:
       SECURITY_SESSION_TIMEOUT: ${SECURITY_SESSION_TIMEOUT:-PT8H}
       SECURITY_SESSION_COOKIE_NAME: ${SECURITY_SESSION_COOKIE_NAME:-GITGRADER_SESSION}
       APP_NAME: ${APP_NAME:-GitGrader}
+      APP_DATA_DIRECTORY: ${APP_DATA_DIRECTORY:-/data}
       APP_DEFAULT_TIMEZONE: ${APP_DEFAULT_TIMEZONE:-UTC}
       APP_DOCUMENTATION_URL: ${APP_DOCUMENTATION_URL:-}
       APP_REGISTRATION_ENABLED: ${APP_REGISTRATION_ENABLED:-true}
@@ -200,6 +206,9 @@ services:
       GRADING_DOCKER_TESTS_MOUNT_ROOT: ${GRADING_DOCKER_TESTS_MOUNT_ROOT:-}
       # Both roots are also what a request is checked against: a workspace or a test path
       # outside them is refused before a container exists.
+      # The shim mount path is consumed here rather than on the app: the runner is the
+      # service that builds the sandbox containers.
+      GRADING_DOCKER_SHIM_MOUNT_PATH: ${GRADING_DOCKER_SHIM_MOUNT_PATH:-}
       STORAGE_TESTS_DIRECTORY: /data/tests
       STORAGE_TEMP_DIRECTORY: /data/grading
       STORAGE_REPOSITORIES_DIRECTORY: /data/git/repositories

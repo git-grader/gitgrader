@@ -1,3 +1,12 @@
+# Local convenience overlay: replaces the named volumes of compose.yaml with
+# plain host directories under ./local-data, so repositories, templates, hidden
+# tests and grading workspaces can be inspected with ordinary file tools while
+# developing. Add it with a second -f; nothing else changes - the runner keeps
+# the only Docker socket, exactly as in compose.yaml. Development only: these
+# directories are not backed up by scripts/backup.sh, which dumps the database
+# and the named volumes.
+#
+#   docker compose -f compose.yaml -f compose.local.yaml up -d
 services:
   app:
     volumes:

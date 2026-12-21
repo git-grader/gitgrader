@@ -76,6 +76,22 @@ if [[ -z "$current_secret" || "$current_secret" == 'change-me-before-production'
   printf '    Generated a grading runner secret.\n'
 fi
 
+# The database passwords are deliberately not generated here: PostgreSQL applies
+# POSTGRES_PASSWORD only when it first initialises the data directory, so writing
+# a fresh value into .env of an instance that already has a volume would lock the
+# application out of the database it just "configured". What is not acceptable is
+# the placeholder sailing through unnoticed - Compose's `:?` guards refuse empty
+# values, not this one - so say plainly that the published example is still in
+# place, and leave the change to the operator.
+postgres_password="$(grep -E '^POSTGRES_PASSWORD=' .env | cut -d= -f2- || true)"
+datasource_password="$(grep -E '^SPRING_DATASOURCE_PASSWORD=' .env | cut -d= -f2- || true)"
+if [[ "$postgres_password" == 'change-me-before-production' || "$datasource_password" == 'change-me-before-production' ]]; then
+  printf '    WARNING: .env still holds the example database passwords.\n'
+  printf '    They are published in .env.example, and Compose accepts them because\n'
+  printf '    it only refuses empty values. Replace POSTGRES_PASSWORD and\n'
+  printf '    SPRING_DATASOURCE_PASSWORD before anyone else uses this instance.\n'
+fi
+
 # --demo starts a directory to sign in against, so it has to be switched on. The
 # example configuration ships it off, which is right for a real deployment and wrong
 # here: without this the only authentication left is a local account list that is
