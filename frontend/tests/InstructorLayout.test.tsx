@@ -35,7 +35,24 @@ function problemResponse(status: number) {
 describe('the instructor shell', () => {
   afterEach(() => { vi.unstubAllGlobals(); });
 
+  /**
+   * jsdom used to answer every matchMedia query with `matches: false`, which rendered the
+   * shell below md and gave these tests their hamburger, their overlay drawer and their
+   * two-part toolbar title. jsdom 31.3 actually evaluates the query, and its default
+   * 1024px viewport is desktop. The shell tests exercise the phone experience, so pin the
+   * viewport there instead of letting the jsdom version decide.
+   */
   function renderShell(route = '/dashboard') {
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false
+    })));
     server.use(http.get('/api/v1/meta', () => HttpResponse.json(meta())));
     return renderWithProviders(
       <MetaProvider>
