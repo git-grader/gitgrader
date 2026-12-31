@@ -158,7 +158,7 @@
          (9.1), CVE-2026-65183, CVE-2026-66422 and CVE-2026-68569 (8.1), CVE-2026-65927
          and CVE-2026-68763 (7.5), all fixed in 11.0.25, which carries no known
          vulnerability. Drop this once the managed version reaches 11.0.25. -->
-    <tomcat.version>11.0.26</tomcat.version>
+    <tomcat.version>11.0.29</tomcat.version>
   </properties>
 
   <dependencyManagement>
